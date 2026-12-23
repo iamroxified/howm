@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\HodController;
+use App\Http\Controllers\Admin\HodController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\BranchController;
@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\GivingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Controllers\DigitalBookController;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::view('/about','about')->name('about');
@@ -82,7 +83,17 @@ Route::get('/dashboard', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/settings', [ProfileController::class, 'edit'])->name('settings');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/digital-library', [DigitalBookController::class, 'library'])->name('books.library');
+    Route::get('/my-downloads', [DigitalBookController::class, 'library'])->name('customer.downloads');
+    Route::get('/bookstore/{book}/reader', [DigitalBookController::class, 'reader'])->name('books.reader');
+    Route::get('/bookstore/{book}/protected-file/{session}', [DigitalBookController::class, 'access'])
+        ->middleware('signed')
+        ->name('books.access');
+    Route::delete('/reading-sessions/{session}', [DigitalBookController::class, 'terminate'])
+        ->name('books.sessions.terminate');
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
@@ -140,6 +151,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/books/{book}/edit', [BookController::class, 'edit'])->name('admin.books.edit');
         Route::put('/books/{book}', [BookController::class, 'update'])->name('admin.books.update');
         Route::delete('/books/{book}', [BookController::class, 'destroy'])->name('admin.books.destroy');
+        Route::patch('/books/{book}/licensing-policy', [DigitalBookController::class, 'updatePolicy'])->name('admin.books.licensing.update');
+        Route::post('/book-orders/{order}/revoke', [DigitalBookController::class, 'revoke'])->name('admin.book_orders.revoke');
+        Route::get('/digital-security-report', [DigitalBookController::class, 'audit'])->name('admin.digital_security.index');
 
         Route::get('/givings', [\App\Http\Controllers\Admin\GivingController::class, 'index'])->name('admin.givings.index');
         Route::get('/givings/{giving}/requery', [\App\Http\Controllers\Admin\GivingController::class, 'requery'])->name('admin.givings.requery');
@@ -151,7 +165,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
 Route::get('/bookstore', [BookController::class, 'index'])->name('books.index');
 Route::get('/bookstore/{book}', [BookController::class, 'show'])->name('books.show');
-Route::get('/bookstore/{book}/checkout', [BookController::class, 'showCheckoutForm'])->name('books.checkout');
+Route::get('/bookstore/{book}/checkout', [BookController::class, 'showCheckoutForm'])
+    ->middleware('auth')
+    ->name('books.checkout');
 
 // Giving Routes
 Route::get('/give-now', [GivingController::class, 'showGivingForm'])->name('giving.form');
@@ -159,7 +175,7 @@ Route::post('/give-now', [GivingController::class, 'redirectToGateway'])->name('
 Route::get('/giving/callback', [GivingController::class, 'handleGatewayCallback'])->name('giving.callback');
 
 // Paystack Routes
-Route::post('/pay', [PaymentController::class, 'redirectToGateway'])->name('pay');
+Route::post('/pay', [PaymentController::class, 'redirectToGateway'])->middleware('auth')->name('pay');
 Route::get('/payment/callback', [PaymentController::class, 'handleGatewayCallback'])->name('payment.callback');
 
 // Catch-all route for 404 errors

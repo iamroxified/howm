@@ -1,4 +1,9 @@
 <x-guest-layout>
+    <a href="{{ route('auth.google') }}" class="inline-flex items-center justify-center w-full mb-4 px-4 py-2 border border-gray-300 rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-50">
+        {{ __('Continue with Google') }}
+    </a>
+    <div class="text-center text-sm text-gray-500 mb-4">{{ __('or register with email') }}</div>
+
     <form method="POST" action="{{ route('register') }}">
         @csrf
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Book;
 use App\Models\BookOrder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class BookController extends Controller
 {
@@ -14,7 +15,16 @@ class BookController extends Controller
     public function index()
     {
         $books = Book::where('bk_stat', true)->latest()->get();
-        return view('books.index', compact('books'));
+        $ownedBookIds = auth()->check()
+            ? BookOrder::where('user_id', auth()->id())
+                ->where('status', 'paid')
+                ->whereNull('revoked_at')
+                ->pluck('book_id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+            : [];
+
+        return view('books.index', compact('books', 'ownedBookIds'));
     }
 
     /**
@@ -66,8 +76,9 @@ class BookController extends Controller
 
         if ($request->hasFile('bk_link')) {
             $fileName = time().'.'.$request->bk_link->extension();
-            $request->bk_link->move(public_path('books/files'), $fileName);
+            Storage::disk('local')->putFileAs('private/books', $request->file('bk_link'), $fileName);
             $book->bk_link = $fileName;
+            $book->private_file = 'private/books/'.$fileName;
         }
 
         $book->save();
@@ -80,7 +91,10 @@ class BookController extends Controller
      */
     public function show(Book $book)
     {
-        return view('books.show', compact('book'));
+        $hasActivePurchase = auth()->check()
+            && $book->hasActivePurchaseFor((int) auth()->id());
+
+        return view('books.show', compact('book', 'hasActivePurchase'));
     }
 
     /**
@@ -96,11 +110,30 @@ class BookController extends Controller
      */
     public function showCheckoutForm(Book $book)
     {
+        if ($book->hasActivePurchaseFor((int) auth()->id())) {
+            return redirect()->route('books.reader', $book);
+        }
+
         // Only for paid books
         if ($book->bk_amount <= 0) {
             return redirect()->route('books.show', $book);
         }
-        return view('books.checkout', compact('book'));
+
+        $purchaseCountry = old('purchase_country', 'Nigeria');
+        $isNigeria = in_array(strtolower(trim($purchaseCountry)), ['nigeria', 'ng'], true);
+        $unitAmount = $isNigeria ? $book->bk_amount : $book->international_price;
+        $currency = $isNigeria
+            ? ($book->nigerian_price_currency ?: 'NGN')
+            : ($book->international_price_currency ?: 'USD');
+        $customerName = trim(auth()->user()->first_name.' '.auth()->user()->last_name);
+
+        return view('books.checkout', compact(
+            'book',
+            'purchaseCountry',
+            'unitAmount',
+            'currency',
+            'customerName'
+        ));
     }
 
     /**
@@ -159,13 +192,13 @@ class BookController extends Controller
         }
 
         if ($request->hasFile('bk_link')) {
-            // delete old file
-            if($book->bk_link && file_exists(public_path('books/files/' . $book->bk_link))) {
-                unlink(public_path('books/files/' . $book->bk_link));
+            if ($book->private_file) {
+                Storage::disk('local')->delete($book->private_file);
             }
             $fileName = time().'.'.$request->bk_link->extension();
-            $request->bk_link->move(public_path('books/files'), $fileName);
+            Storage::disk('local')->putFileAs('private/books', $request->file('bk_link'), $fileName);
             $book->bk_link = $fileName;
+            $book->private_file = 'private/books/'.$fileName;
         }
 
         $book->save();

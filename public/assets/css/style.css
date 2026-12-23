@@ -131,23 +131,41 @@ h4, h5, h6, .h4, .h5, .h6 {
     transition: .5s;
 }
 
+.navbar-spacer {
+    height: 130px;
+}
+
 @media (max-width: 991.98px) {
     .fixed-top {
         z-index: 100000000;
     }
 
-    #iubenda-cs-banner > .iubenda-cs-container {
-        position: fixed !important;
-        top: auto !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        margin: 0 !important;
+    .navbar-spacer {
+        height: 80px;
     }
 }
 
 .navbar {
     border-bottom: 1px solid rgba(255, 255, 255, .5);
+}
+
+.navbar-brand-logo {
+    width: 48px;
+    height: auto;
+}
+
+@media (max-width: 991.98px) {
+    .navbar-brand h1 {
+        display: flex;
+        align-items: center;
+        font-size: clamp(1.25rem, 6vw, 2rem);
+    }
+
+    .navbar-toggler {
+        flex-shrink: 0;
+        position: relative;
+        z-index: 1;
+    }
 }
 
 .navbar .navbar-nav .nav-link {
@@ -212,7 +230,7 @@ h4, h5, h6, .h4, .h5, .h6 {
 /*** Hero Header ***/
 .hero-header {
     margin-bottom: 6rem;
-    padding-top: 15rem;
+    padding-top: 7rem;
     padding-bottom: 6rem;
     background: url("../img/slide1.jpg"), center center no-repeat;
     background-size: cover;
@@ -225,7 +243,7 @@ h4, h5, h6, .h4, .h5, .h6 {
 
 @media (max-width: 992px) {
     .hero-header {
-        padding-top: 12rem;
+        padding-top: 7rem;
     }
 }
 
@@ -236,7 +254,7 @@ h4, h5, h6, .h4, .h5, .h6 {
 
 @media (max-width: 767.98px) {
     .hero-header {
-        padding-top: 8rem;
+        padding-top: 3rem;
         padding-bottom: 4rem;
         background-size: cover;
         background-repeat:  no-repeat;

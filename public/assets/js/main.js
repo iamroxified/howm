@@ -20,12 +20,6 @@
             event.preventDefault();
             event.stopPropagation();
 
-            var menu = toggle.parentElement.querySelector('.dropdown-menu');
-            if (!menu) {
-                return;
-            }
-
-            var shouldOpen = !menu.classList.contains('show');
             document.querySelectorAll('.navbar .dropdown-toggle[data-bs-toggle="dropdown"]').forEach(function (otherToggle) {
                 if (otherToggle === toggle) {
                     return;
@@ -39,13 +33,37 @@
             });
 
             var dropdown = bootstrap.Dropdown.getInstance(toggle) || new bootstrap.Dropdown(toggle);
-            if (shouldOpen) {
-                dropdown.show();
-            } else {
-                dropdown.hide();
-            }
+            dropdown.toggle();
         });
     });
+
+    var navbarCollapse = document.getElementById('navbarCollapse');
+    var navbarToggler = document.querySelector('.navbar-toggler[aria-controls="navbarCollapse"]');
+    if (navbarCollapse && navbarToggler) {
+        var collapse = bootstrap.Collapse.getInstance(navbarCollapse) || new bootstrap.Collapse(navbarCollapse, { toggle: false });
+
+        navbarToggler.addEventListener('click', function (event) {
+            event.preventDefault();
+            collapse.toggle();
+        });
+
+        navbarCollapse.addEventListener('shown.bs.collapse', function () {
+            navbarToggler.setAttribute('aria-expanded', 'true');
+        });
+
+        navbarCollapse.addEventListener('hidden.bs.collapse', function () {
+            navbarToggler.setAttribute('aria-expanded', 'false');
+        });
+
+        navbarCollapse.addEventListener('hide.bs.collapse', function () {
+            navbarCollapse.querySelectorAll('.dropdown-toggle[data-bs-toggle="dropdown"]').forEach(function (toggle) {
+                var dropdown = bootstrap.Dropdown.getInstance(toggle);
+                if (dropdown) {
+                    dropdown.hide();
+                }
+            });
+        });
+    }
 
     
     // Initiate the wowjs

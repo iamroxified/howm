@@ -22,10 +22,26 @@ class Book extends Model
         'bk_amount',
         'bk_down_count',
         'bk_stat',
+        'private_file',
+        'nigerian_price_currency',
+        'international_price_currency',
+        'international_price',
+        'regional_licensing_enabled',
+        'max_devices',
+        'max_simultaneous_sessions',
     ];
 
     public function getFilePathAttribute()
     {
         return $this->bk_link;
+    }
+
+    public function hasActivePurchaseFor(int $userId): bool
+    {
+        return $this->hasMany(BookOrder::class)
+            ->where('user_id', $userId)
+            ->where('status', 'paid')
+            ->whereNull('revoked_at')
+            ->exists();
     }
 }

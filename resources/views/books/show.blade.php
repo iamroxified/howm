@@ -29,9 +29,13 @@
                 <div class="col-lg-6">
                     <h1 class="display-5 mb-4">{{ $book->bk_title }}</h1>
                     <p class="mb-4">{{ $book->bk_desc }}</p>
-                    <h3 class="mb-4">{{ $book->bk_amount > 0 ? 'N' . number_format($book->bk_amount, 2) : 'Free' }}</h3>
+                    @unless($hasActivePurchase)
+                        <h3 class="mb-4">{{ $book->bk_amount > 0 ? 'N' . number_format($book->bk_amount, 2) : 'Free' }}</h3>
+                    @endunless
 
-                    @if($book->bk_amount > 0)
+                    @if($hasActivePurchase)
+                        <a href="{{ route('books.reader', $book) }}" class="btn btn-primary py-3 px-5">Read</a>
+                    @elseif($book->bk_amount > 0)
                         <a href="{{ route('books.checkout', $book->id) }}" class="btn btn-primary py-3 px-5">Purchase Now</a>
                     @else
                         <form action="{{ route('books.purchase', $book->id) }}" method="POST">

@@ -12,15 +12,6 @@
   gtag('config', 'G-9SNYFK7Z0F');
 </script>
 
-<script type="text/javascript">
-var _iub = _iub || [];
-_iub.csConfiguration = {"siteId":4327660,"cookiePolicyId":97715433,"lang":"en","storage":{"useSiteId":true}};
-</script>
-<script type="text/javascript" src="https://cs.iubenda.com/autoblocking/4327660.js"></script>
-<script type="text/javascript" src="//cdn.iubenda.com/cs/gpp/stub.js"></script>
-<script type="text/javascript" src="//cdn.iubenda.com/cs/iubenda_cs.js" charset="UTF-8" async></script>
-
-
   <meta charset="UTF-8">
   <title>@yield('title', '')</title>
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
@@ -58,6 +49,7 @@ _iub.csConfiguration = {"siteId":4327660,"cookiePolicyId":97715433,"lang":"en","
 
 
   @include('partials.navbar')
+  <div class="navbar-spacer" aria-hidden="true"></div>
 
   <main>
     @yield('content')

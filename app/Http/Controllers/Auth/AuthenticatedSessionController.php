@@ -28,7 +28,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('admin.index', absolute: false));
+        $defaultRoute = $request->user()->is_admin
+            ? route('admin.index', absolute: false)
+            : route('books.index', absolute: false);
+
+        return redirect()->intended($defaultRoute);
     }
 
     /**
@@ -42,6 +46,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/login');
+        return redirect()->route('books.index');
     }
 }

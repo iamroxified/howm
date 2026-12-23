@@ -50,8 +50,22 @@
                         <div class="col-md-8">
                             <h3>{{ $book->bk_title }}</h3>
                             <p>By HOWM</p>
-                            <h4>Price: N{{ $book->bk_amount }}</h4>
+                            <h4 id="checkout-unit-price"
+                                data-ngn="{{ $book->bk_amount }}"
+                                data-intl="{{ $book->international_price ?? '' }}"
+                                data-ngn-currency="{{ $book->nigerian_price_currency ?: 'NGN' }}"
+                                data-intl-currency="{{ $book->international_price_currency ?: 'USD' }}">
+                                Price: {{ $currency }} {{ $unitAmount === null ? 'Not configured' : number_format((float) $unitAmount, 2) }}
+                            </h4>
                             <hr>
+                            <div class="border rounded p-3 mb-3 bg-light">
+                                <div><strong>Order summary:</strong> {{ $book->bk_title }}</div>
+                                <div>Quantity: <span id="summary-quantity">1</span></div>
+                                <div>Total: <strong id="summary-total">{{ $unitAmount === null ? 'Not available' : $currency.' '.number_format((float) $unitAmount, 2) }}</strong></div>
+                                @if(!$book->international_price)
+                                    <small class="text-muted">International pricing is not configured for this title.</small>
+                                @endif
+                            </div>
                             <form action="{{ route('pay') }}" method="POST">
                                 @csrf
                                 <input type="hidden" name="book_id" value="{{ $book->id }}">
@@ -59,7 +73,7 @@
                                 <div class="form-group row mb-3">
                                     <label for="name" class="col-md-4 col-form-label text-md-right">{{ __('Full Name') }}</label>
                                     <div class="col-md-6">
-                                        <input id="name" type="text" class="form-control @error('name') is-invalid @enderror" name="name" value="{{ old('name') }}" required autocomplete="name" autofocus>
+                                        <input id="name" type="text" class="form-control @error('name') is-invalid @enderror" name="name" value="{{ $customerName ?: auth()->user()->email }}" readonly autocomplete="name">
                                         @error('name')
                                             <span class="invalid-feedback" role="alert">
                                                 <strong>{{ $message }}</strong>
@@ -71,7 +85,7 @@
                                 <div class="form-group row mb-3">
                                     <label for="email" class="col-md-4 col-form-label text-md-right">{{ __('E-Mail Address') }}</label>
                                     <div class="col-md-6">
-                                        <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ old('email') }}" required autocomplete="email">
+                                        <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ auth()->user()->email }}" readonly autocomplete="email">
                                         @error('email')
                                             <span class="invalid-feedback" role="alert">
                                                 <strong>{{ $message }}</strong>
@@ -89,6 +103,13 @@
                                                 <strong>{{ $message }}</strong>
                                             </span>
                                         @enderror
+                                    </div>
+                                </div>
+                                <div class="form-group row mb-3">
+                                    <label for="purchase_country" class="col-md-4 col-form-label text-md-right">{{ __('Purchase Country') }}</label>
+                                    <div class="col-md-6">
+                                        <input id="purchase_country" type="text" class="form-control @error('purchase_country') is-invalid @enderror" name="purchase_country" value="{{ $purchaseCountry }}" required autocomplete="country-name">
+                                        @error('purchase_country') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                     </div>
                                 </div>
                                 <div class="form-group row mb-3">
@@ -131,4 +152,28 @@
         </div>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const country = document.getElementById('purchase_country');
+    const quantity = document.getElementById('quantity');
+    const price = document.getElementById('checkout-unit-price');
+    const total = document.getElementById('summary-total');
+    const quantityLabel = document.getElementById('summary-quantity');
+    const isNigeria = value => ['nigeria', 'ng'].includes(value.trim().toLowerCase());
+
+    const updateSummary = () => {
+        const nigerian = isNigeria(country.value);
+        const amount = Number(nigerian ? price.dataset.ngn : price.dataset.intl);
+        const currency = nigerian ? price.dataset.ngnCurrency : price.dataset.intlCurrency;
+        const count = Math.max(1, Number.parseInt(quantity.value || '1', 10));
+        quantityLabel.textContent = String(count);
+        price.textContent = `Price: ${currency} ${Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : 'Not configured'}`;
+        total.textContent = Number.isFinite(amount) && amount > 0 ? `${currency} ${(amount * count).toFixed(2)}` : 'Not available';
+    };
+
+    country.addEventListener('input', updateSummary);
+    quantity.addEventListener('input', updateSummary);
+    updateSummary();
+});
+</script>
 @endsection

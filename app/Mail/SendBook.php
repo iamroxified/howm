@@ -52,21 +52,6 @@ class SendBook extends Mailable
             $this->html('<p>Thank you for purchasing ' . $this->book->bk_title . '. You will receive the book shortly.</p>');
         }
 
-        // Attach the book file if it exists
-        if ($this->book->file_path) {
-            $fileName = basename($this->book->file_path);
-            $filePath = public_path('books/files/' . $fileName);
-
-            if (file_exists($filePath)) {
-                $this->attach($filePath, [
-                    'as' => $this->book->bk_title . '.pdf',
-                    'mime' => 'application/pdf',
-                ]);
-            } else {
-                Log::error('Book file not found for attachment: ' . $filePath);
-            }
-        }
-
         return $this;
     }
 }

@@ -55,6 +55,46 @@
                             </form>
                         </div>
                     </div>
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h4 class="card-title">Regional licensing and access</h4>
+                        </div>
+                        <div class="card-body">
+                            <form action="{{ route('admin.books.licensing.update', $book) }}" method="POST">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="regional_licensing_enabled" value="0">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="regional_licensing_enabled" name="regional_licensing_enabled" value="1" {{ $book->regional_licensing_enabled ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="regional_licensing_enabled">Enable regional licensing</label>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="nigerian_price_currency">Nigeria price currency</label>
+                                        <input class="form-control" id="nigerian_price_currency" name="nigerian_price_currency" value="{{ $book->nigerian_price_currency ?: 'NGN' }}" maxlength="3" required>
+                                        <small class="text-muted">Nigeria price: {{ number_format((float) $book->bk_amount, 2) }}</small>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="international_price">International price</label>
+                                        <input class="form-control" type="number" step="0.01" min="0" id="international_price" name="international_price" value="{{ $book->international_price }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="international_price_currency">International currency</label>
+                                        <input class="form-control" id="international_price_currency" name="international_price_currency" value="{{ $book->international_price_currency ?: 'USD' }}" maxlength="3" required>
+                                    </div>
+                                    <div class="col-md-3 mb-3">
+                                        <label class="form-label" for="max_devices">Max registered devices</label>
+                                        <input class="form-control" type="number" min="1" max="100" id="max_devices" name="max_devices" value="{{ $book->max_devices ?: 3 }}" required>
+                                    </div>
+                                    <div class="col-md-3 mb-3">
+                                        <label class="form-label" for="max_simultaneous_sessions">Simultaneous readers</label>
+                                        <input class="form-control" type="number" min="1" max="20" id="max_simultaneous_sessions" name="max_simultaneous_sessions" value="{{ $book->max_simultaneous_sessions ?: 2 }}" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Save licensing policy</button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

@@ -29,10 +29,11 @@
  <div class="container">
   <nav class="navbar navbar-light navbar-expand-lg py-3">
    <a href="{{ '/' }}" class="navbar-brand">
-    <h1 class="mb-0"><img src="{{ asset('assets/img/images.png') }}" style="width: 20%"><span
+    <h1 class="mb-0"><img src="{{ asset('assets/img/images.png') }}" class="navbar-brand-logo"><span
       class="text-primary">HOWM</span> </h1>
    </a>
-   <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse">
+   <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false"
+    aria-label="Toggle navigation">
     <span class="fa fa-bars text-primary"></span>
    </button>
    <div class="collapse navbar-collapse bg-white" id="navbarCollapse">
@@ -85,6 +86,35 @@
       </div>
      </div>
      <a href="{{ '/contact' }}" class="nav-item nav-link">Contact</a>
+     @auth
+      <div class="nav-item dropdown">
+       <a href="#" class="nav-link dropdown-toggle d-flex align-items-center" id="customerAccountMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Customer account menu">
+        <i class="fas fa-user-circle fa-lg me-2" aria-hidden="true"></i>
+        <span>{{ trim(auth()->user()->first_name.' '.auth()->user()->last_name) ?: auth()->user()->email }}</span>
+       </a>
+       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" aria-labelledby="customerAccountMenu">
+        <div class="px-3 py-2 border-bottom">
+         <div class="fw-bold">{{ trim(auth()->user()->first_name.' '.auth()->user()->last_name) ?: 'Customer' }}</div>
+         <small class="text-muted">{{ auth()->user()->email }}</small>
+        </div>
+        <a href="{{ route('profile.edit') }}" class="dropdown-item">My Profile</a>
+        <a href="{{ route('customer.downloads') }}" class="dropdown-item">My Downloads</a>
+        <a href="{{ route('settings') }}#settings" class="dropdown-item">Settings</a>
+        <form method="POST" action="{{ route('logout') }}">
+         @csrf
+         <button type="submit" class="dropdown-item">Sign Out</button>
+        </form>
+       </div>
+      </div>
+     @else
+      <div class="nav-item dropdown">
+       <a href="#" class="nav-link dropdown-toggle" id="guestAccountMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">Account</a>
+       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" aria-labelledby="guestAccountMenu">
+        <a href="{{ route('login') }}" class="dropdown-item">Login</a>
+        <a href="{{ route('register') }}" class="dropdown-item">Register</a>
+       </div>
+      </div>
+     @endauth
     </div>
     <a href="{{ '/give' }}" class="btn btn-primary py-2 px-4 d-none d-xl-inline-block">Give</a>
    </div>

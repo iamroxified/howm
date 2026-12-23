@@ -49,6 +49,13 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (! Auth::user()->is_active) {
+            Auth::logout();
+            throw ValidationException::withMessages([
+                'email' => 'This account is inactive or blocked.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

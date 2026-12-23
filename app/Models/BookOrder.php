@@ -21,6 +21,11 @@ class BookOrder extends Model
         'amount',
         'status',
         'paystack_reference',
+        'purchase_country',
+        'transaction_currency',
+        'license_region',
+        'order_reference',
+        'revoked_at',
     ];
 
     public function book()
@@ -31,5 +36,13 @@ class BookOrder extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'amount' => 'decimal:2',
+            'revoked_at' => 'datetime',
+        ];
     }
 }

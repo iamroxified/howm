@@ -14,6 +14,11 @@
                             <!-- Session Status -->
                             <x-auth-session-status class="mb-4" :status="session('status')" />
 
+                            <a href="{{ route('auth.google') }}" class="btn btn-outline-dark w-100 mb-3">
+                                <i class="fab fa-google me-2"></i>{{ __('Continue with Google') }}
+                            </a>
+                            <div class="text-center text-muted mb-3">{{ __('or use email') }}</div>
+
                             <form method="POST" action="{{ route('login') }}">
                                 @csrf
 

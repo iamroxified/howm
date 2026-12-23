@@ -34,7 +34,7 @@
 
                     @if($downloadLink)
                         <p>You can also download your book here:</p>
-                        <a href="{{ $downloadLink }}" class="btn btn-primary" download>Download {{ $book->bk_title }}</a>
+                        <a href="{{ $downloadLink }}" class="btn btn-primary">Open in My Digital Library</a>
                     @endif
 
                     <hr>
