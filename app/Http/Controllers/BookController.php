@@ -58,15 +58,23 @@ class BookController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'bk_title' => 'required|string|max:255',
             'bk_desc' => 'nullable|string',
-            'bk_amount' => 'nullable|numeric',
+            'bk_amount' => 'nullable|numeric|min:0',
+            'nigerian_price_currency' => 'nullable|string|alpha|size:3',
+            'international_price' => 'nullable|numeric|min:0',
+            'international_price_currency' => 'nullable|string|alpha|size:3',
+            'bk_stat' => 'required|boolean',
             'bk_img' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
             'bk_link' => 'nullable|file|mimes:pdf,epub,mobi|max:100240', // 100MB max
         ]);
 
-        $book = new Book($request->except('bk_link'));
+        $validated['nigerian_price_currency'] = strtoupper($validated['nigerian_price_currency'] ?? 'NGN');
+        $validated['international_price_currency'] = strtoupper($validated['international_price_currency'] ?? 'USD');
+        unset($validated['bk_img'], $validated['bk_link']);
+
+        $book = new Book($validated);
 
         if ($request->hasFile('bk_img')) {
             $imageName = time().'.'.$request->bk_img->extension();

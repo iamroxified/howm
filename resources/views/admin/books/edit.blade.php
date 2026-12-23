@@ -27,7 +27,7 @@
                                     <textarea class="form-control" id="bk_desc" name="bk_desc" rows="5">{{ $book->bk_desc }}</textarea>
                                 </div>
                                 <div class="mb-3">
-                                    <label for="bk_amount" class="form-label">Amount</label>
+                                    <label for="bk_amount" class="form-label">Nigeria price</label>
                                     <input type="number" step="0.01" class="form-control" id="bk_amount" name="bk_amount" value="{{ $book->bk_amount }}" placeholder="0.00">
                                 </div>
                                 <div class="mb-3">
