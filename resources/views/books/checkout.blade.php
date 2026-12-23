@@ -29,6 +29,11 @@
                             {{ session('error') }}
                         </div>
                     @endif
+                    @if(request()->boolean('payment_cancelled'))
+                        <div class="alert alert-info">
+                            Payment was cancelled. No charge was made; you can choose another method and try again.
+                        </div>
+                    @endif
 
                     @if ($errors->any())
                         <div class="alert alert-danger">
@@ -113,6 +118,29 @@
                                     </div>
                                 </div>
                                 <div class="form-group row mb-3">
+                                    <label for="payment_provider" class="col-md-4 col-form-label text-md-right">{{ __('Payment Method') }}</label>
+                                    <div class="col-md-6">
+                                        <select id="payment_provider" class="form-control @error('payment_provider') is-invalid @enderror" name="payment_provider" required>
+                                            <option value="" disabled {{ old('payment_provider') ? '' : 'selected' }}>Choose a payment method</option>
+                                            @if($paymentMethods['paystack'])
+                                                <option value="paystack" data-payment-region="nigeria" {{ old('payment_provider') === 'paystack' ? 'selected' : '' }}>Paystack</option>
+                                            @endif
+                                            @if($paymentMethods['stripe'])
+                                                <option value="stripe" data-payment-region="international" {{ old('payment_provider') === 'stripe' ? 'selected' : '' }}>Card (Stripe)</option>
+                                            @endif
+                                            @if($paymentMethods['paypal'])
+                                                <option value="paypal" data-payment-region="international" {{ old('payment_provider') === 'paypal' ? 'selected' : '' }}>PayPal</option>
+                                            @endif
+                                        </select>
+                                        @error('payment_provider')
+                                            <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
+                                        @enderror
+                                        <small id="payment-provider-unavailable" class="text-danger d-none">
+                                            No payment method is configured for this purchase region. Please contact support.
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="form-group row mb-3">
                                     <label for="location" class="col-md-4 col-form-label text-md-right">{{ __('Location') }}</label>
                                     <div class="col-md-6">
                                         <input id="location" type="text" class="form-control @error('location') is-invalid @enderror" name="location" value="{{ old('location') }}">
@@ -139,8 +167,8 @@
 
                                 <div class="form-group row mb-0">
                                     <div class="col-md-6 offset-md-4">
-                                        <button type="submit" class="btn btn-primary">
-                                            {{ __('Proceed to Payment') }}
+                                        <button id="checkout-submit" type="submit" class="btn btn-primary">
+                                            {{ __('Continue to Secure Payment') }}
                                         </button>
                                     </div>
                                 </div>
@@ -159,7 +187,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const price = document.getElementById('checkout-unit-price');
     const total = document.getElementById('summary-total');
     const quantityLabel = document.getElementById('summary-quantity');
+    const paymentProvider = document.getElementById('payment_provider');
+    const paymentButton = document.getElementById('checkout-submit');
+    const providerUnavailable = document.getElementById('payment-provider-unavailable');
     const isNigeria = value => ['nigeria', 'ng'].includes(value.trim().toLowerCase());
+
+    const updatePaymentProviders = () => {
+        const region = isNigeria(country.value) ? 'nigeria' : 'international';
+        const options = [...paymentProvider.options].filter(option => option.value);
+        const availableOptions = options.filter(option => option.dataset.paymentRegion === region);
+
+        options.forEach(option => {
+            const available = option.dataset.paymentRegion === region;
+            option.hidden = !available;
+            option.disabled = !available;
+        });
+
+        if (!availableOptions.some(option => option.value === paymentProvider.value)) {
+            paymentProvider.value = availableOptions[0]?.value || '';
+        }
+
+        const hasProvider = availableOptions.length > 0;
+        paymentProvider.disabled = !hasProvider;
+        paymentButton.disabled = !hasProvider;
+        providerUnavailable.classList.toggle('d-none', hasProvider);
+    };
 
     const updateSummary = () => {
         const nigerian = isNigeria(country.value);
@@ -171,9 +223,14 @@ document.addEventListener('DOMContentLoaded', () => {
         total.textContent = Number.isFinite(amount) && amount > 0 ? `${currency} ${(amount * count).toFixed(2)}` : 'Not available';
     };
 
-    country.addEventListener('input', updateSummary);
+    const updateCheckout = () => {
+        updatePaymentProviders();
+        updateSummary();
+    };
+
+    country.addEventListener('input', updateCheckout);
     quantity.addEventListener('input', updateSummary);
-    updateSummary();
+    updateCheckout();
 });
 </script>
 @endsection

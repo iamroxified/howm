@@ -177,6 +177,8 @@ Route::get('/giving/callback', [GivingController::class, 'handleGatewayCallback'
 // Paystack Routes
 Route::post('/pay', [PaymentController::class, 'redirectToGateway'])->middleware('auth')->name('pay');
 Route::get('/payment/callback', [PaymentController::class, 'handleGatewayCallback'])->name('payment.callback');
+Route::get('/payment/stripe/callback', [PaymentController::class, 'handleStripeCallback'])->name('payment.stripe.callback');
+Route::get('/payment/paypal/callback', [PaymentController::class, 'handlePaypalCallback'])->name('payment.paypal.callback');
 
 // Catch-all route for 404 errors
 Route::fallback(function () {

@@ -47,6 +47,7 @@
                                         <th>Email</th>
                                         <th>Book</th>
                                         <th>Quantity</th>
+                                        <th>Payment Method</th>
                                         <th>Amount</th>
                                         <th>Status</th>
                                         <th>Date</th>
@@ -61,11 +62,16 @@
                                         <td>{{ $bookOrder->email }}</td>
                                         <td>{{ $bookOrder->book->bk_title }}</td>
                                         <td>{{ $bookOrder->quantity }}</td>
-                                        <td>{{ $bookOrder->amount }}</td>
+                                        <td>{{ ucfirst($bookOrder->payment_provider ?: 'paystack') }}</td>
+                                        <td>{{ $bookOrder->transaction_currency }} {{ number_format((float) $bookOrder->amount, 2) }}</td>
                                         <td>{{ $bookOrder->status }}</td>
                                         <td>{{ $bookOrder->created_at->format('d M, Y H:i:s') }}</td>
                                         <td>
-                                            <a href="{{ route('admin.book_orders.requery', $bookOrder) }}" class="btn btn-sm btn-info">Requery</a>
+                                            @if(($bookOrder->payment_provider ?: 'paystack') === 'paystack')
+                                                <a href="{{ route('admin.book_orders.requery', $bookOrder) }}" class="btn btn-sm btn-info">Requery</a>
+                                            @else
+                                                <span class="text-muted">{{ $bookOrder->status === 'paid' ? 'Verified' : 'Awaiting return' }}</span>
+                                            @endif
                                         </td>
                                     </tr>
                                     @endforeach

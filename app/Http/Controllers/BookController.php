@@ -122,25 +122,30 @@ class BookController extends Controller
             return redirect()->route('books.reader', $book);
         }
 
-        // Only for paid books
-        if ($book->bk_amount <= 0) {
+        if ((float) $book->bk_amount <= 0 && (float) $book->international_price <= 0) {
             return redirect()->route('books.show', $book);
         }
 
-        $purchaseCountry = old('purchase_country', 'Nigeria');
+        $purchaseCountry = old('purchase_country', request('purchase_country', 'Nigeria'));
         $isNigeria = in_array(strtolower(trim($purchaseCountry)), ['nigeria', 'ng'], true);
         $unitAmount = $isNigeria ? $book->bk_amount : $book->international_price;
         $currency = $isNigeria
             ? ($book->nigerian_price_currency ?: 'NGN')
             : ($book->international_price_currency ?: 'USD');
         $customerName = trim(auth()->user()->first_name.' '.auth()->user()->last_name);
+        $paymentMethods = [
+            'paystack' => (bool) config('services.paystack.secret_key'),
+            'stripe' => (bool) config('services.stripe.secret'),
+            'paypal' => (bool) config('services.paypal.client_id') && (bool) config('services.paypal.client_secret'),
+        ];
 
         return view('books.checkout', compact(
             'book',
             'purchaseCountry',
             'unitAmount',
             'currency',
-            'customerName'
+            'customerName',
+            'paymentMethods'
         ));
     }
 

@@ -24,7 +24,7 @@ class BookOrderController extends Controller
 
     public function requery(BookOrder $bookOrder)
     {
-        if (!$bookOrder->paystack_reference) {
+        if ($bookOrder->payment_provider !== 'paystack' || ! $bookOrder->paystack_reference) {
             return back()->with('error', 'This book order has no Paystack reference.');
         }
 
