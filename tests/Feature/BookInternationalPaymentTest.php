@@ -353,6 +353,37 @@ class BookInternationalPaymentTest extends TestCase
         ]);
     }
 
+    public function test_purchaser_can_reopen_and_read_the_unrestricted_book_file(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('private/books/international-book.pdf', "%PDF-1.4\nReader content");
+        $this->book->update(['private_file' => 'private/books/international-book.pdf']);
+
+        $order = $this->pendingOrder('paystack', 'book_ref_reader');
+        $order->update([
+            'status' => 'success',
+            'paystack_reference' => 'book_ref_reader',
+        ]);
+        $customer = $this->customer();
+        $this->actingAs($customer);
+
+        $readerUrl = route('books.reader', $this->book);
+        $this->get($readerUrl)
+            ->assertOk()
+            ->assertSee(route('books.file', $this->book), false)
+            ->assertDontSee('watermark')
+            ->assertDontSee('protected-reader');
+
+        $this->get($readerUrl)
+            ->assertOk();
+
+        $this->get(route('books.file', $this->book))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="international-book.pdf"')
+            ->assertStreamedContent("%PDF-1.4\nReader content");
+    }
+
     public function test_paystack_requery_marks_verified_success_as_paid(): void
     {
         $order = $this->pendingOrder('paystack', 'book_ref_requery');
@@ -415,6 +446,19 @@ class BookInternationalPaymentTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseCount('book_access_logs', 0);
+    }
+
+    public function test_customer_without_a_paid_order_cannot_read_the_book_file(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('private/books/international-book.pdf', "%PDF-1.4\nReader content");
+        $this->book->update(['private_file' => 'private/books/international-book.pdf']);
+        $this->pendingOrder('paystack', 'book_ref_unpaid');
+
+        $this->actingAs($this->customer())
+            ->get(route('books.file', $this->book))
+            ->assertRedirect(route('books.index'))
+            ->assertSessionHas('error');
     }
 
     private function pendingOrder(string $provider, string $providerReference): BookOrder

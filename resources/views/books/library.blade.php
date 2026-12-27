@@ -39,17 +39,5 @@
         @endforelse
     </div>
     {{ $orders->links('pagination::bootstrap-5') }}
-
-    <h2 class="mt-5">Active reading sessions</h2>
-    @forelse($sessions as $session)
-        <form method="POST" action="{{ route('books.sessions.terminate', $session) }}" class="d-flex align-items-center gap-2 mb-2">
-            @csrf
-            @method('DELETE')
-            <span>{{ $session->book->bk_title }} - {{ $session->last_activity_at->diffForHumans() }}</span>
-            <button class="btn btn-sm btn-outline-danger">Terminate</button>
-        </form>
-    @empty
-        <p>No active reading sessions.</p>
-    @endforelse
 </div>
 @endsection

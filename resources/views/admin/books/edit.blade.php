@@ -91,16 +91,6 @@
                                         <input class="form-control @error('international_price_currency') is-invalid @enderror" id="international_price_currency" name="international_price_currency" value="{{ old('international_price_currency', $book->international_price_currency ?: 'USD') }}" maxlength="3" required>
                                         @error('international_price_currency') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                     </div>
-                                    <div class="col-md-3 mb-3">
-                                        <label class="form-label" for="max_devices">Max registered devices</label>
-                                        <input class="form-control @error('max_devices') is-invalid @enderror" type="number" min="1" max="100" id="max_devices" name="max_devices" value="{{ old('max_devices', $book->max_devices ?: 3) }}" required>
-                                        @error('max_devices') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                    </div>
-                                    <div class="col-md-3 mb-3">
-                                        <label class="form-label" for="max_simultaneous_sessions">Simultaneous readers</label>
-                                        <input class="form-control @error('max_simultaneous_sessions') is-invalid @enderror" type="number" min="1" max="20" id="max_simultaneous_sessions" name="max_simultaneous_sessions" value="{{ old('max_simultaneous_sessions', $book->max_simultaneous_sessions ?: 2) }}" required>
-                                        @error('max_simultaneous_sessions') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                    </div>
                                 </div>
                                 <button type="submit" class="btn btn-primary">Save licensing policy</button>
                             </form>

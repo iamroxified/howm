@@ -1,10 +1,6 @@
 {
-  "node_modules/pdfjs-dist/build/pdf.worker.min.mjs": {
-    "file": "assets/pdf.worker.min-yatZIOMy.mjs",
-    "src": "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"
-  },
   "resources/css/app.css": {
-    "file": "assets/app-8DUrHwpa.css",
+    "file": "assets/app-BDzRNBe0.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -17,17 +13,5 @@
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
-  },
-  "resources/js/protected-reader.js": {
-    "file": "assets/protected-reader-DajLQ6aE.js",
-    "name": "protected-reader",
-    "src": "resources/js/protected-reader.js",
-    "isEntry": true,
-    "css": [
-      "assets/protected-reader-DodkXvF7.css"
-    ],
-    "assets": [
-      "assets/pdf.worker.min-yatZIOMy.mjs"
-    ]
   }
 }

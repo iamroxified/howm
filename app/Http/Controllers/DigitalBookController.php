@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Book;
 use App\Models\BookAccessLog;
 use App\Models\BookOrder;
-use App\Models\BookReadingSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -21,14 +20,7 @@ class DigitalBookController extends Controller
             ->latest()
             ->paginate(12);
 
-        $sessions = BookReadingSession::with('book')
-            ->where('user_id', $request->user()->id)
-            ->whereNull('terminated_at')
-            ->latest()
-            ->limit(20)
-            ->get();
-
-        return view('books.library', compact('orders', 'sessions'));
+        return view('books.library', compact('orders'));
     }
 
     public function reader(Request $request, Book $book)
@@ -39,53 +31,13 @@ class DigitalBookController extends Controller
             return redirect()->route('books.index')->with('error', 'You do not have an active licence for this book.');
         }
 
-        $activeSessions = BookReadingSession::where('user_id', $request->user()->id)
-            ->where('book_id', $book->id)
-            ->whereNull('terminated_at')
-            ->count();
+        $path = $this->resolvePrivateFile($book);
+        $isPdf = $path && strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'pdf';
+        $fileUrl = $path ? route('books.file', $book) : null;
 
-        if ($activeSessions >= $book->max_simultaneous_sessions) {
-            $existing = BookReadingSession::where('user_id', $request->user()->id)
-                ->where('book_id', $book->id)
-                ->whereNull('terminated_at')
-                ->latest()
-                ->first();
-            if ($existing) {
-                $existing->update([
-                    'terminated_at' => now(),
-                    'last_activity_at' => now(),
-                ]);
-            }
-        }
+        $this->logAccess($request, $book, $order, 'reader_opened');
 
-        $session = BookReadingSession::create([
-            'id' => (string) Str::uuid(),
-            'user_id' => $request->user()->id,
-            'book_id' => $book->id,
-            'book_order_id' => $order->id,
-            'ip_address' => $request->ip(),
-            'country' => $request->header('CF-IPCountry') ?: $request->header('X-Country'),
-            'user_agent' => substr((string) $request->userAgent(), 0, 500),
-            'last_activity_at' => now(),
-        ]);
-
-        $this->logAccess($request, $book, $order, 'reader_opened', $session->id);
-
-        $watermark = implode(' | ', array_filter([
-            trim(($request->user()->first_name ?? '').' '.($request->user()->last_name ?? '')) ?: $request->user()->email,
-            $request->user()->email,
-            $order->paystack_reference ?: $order->order_reference,
-            optional($order->created_at)->format('Y-m-d'),
-            'Licensed to this purchaser. Unauthorised redistribution is prohibited.',
-        ]));
-
-        $accessUrl = URL()->temporarySignedRoute(
-            'books.access',
-            now()->addMinutes(10),
-            ['book' => $book->id, 'session' => $session->id]
-        );
-
-        return view('books.reader', compact('book', 'order', 'session', 'watermark', 'accessUrl'));
+        return view('books.reader', compact('book', 'isPdf', 'fileUrl'));
     }
 
     public function download(Request $request, Book $book)
@@ -110,32 +62,34 @@ class DigitalBookController extends Controller
         ]);
     }
 
-    public function access(Request $request, Book $book, string $session)
+    public function file(Request $request, Book $book)
     {
-        $readingSession = BookReadingSession::whereKey($session)
-            ->where('user_id', $request->user()->id)
-            ->where('book_id', $book->id)
-            ->whereNull('terminated_at')
-            ->firstOrFail();
-
         $order = $this->entitledOrder($request, $book);
         if (! $order) {
-            abort(403);
+            return redirect()->route('books.index')->with('error', 'You must purchase this book before reading it online.');
         }
-
-        $readingSession->update(['last_activity_at' => now()]);
-        $this->logAccess($request, $book, $order, 'file_accessed', $session);
 
         $path = $this->resolvePrivateFile($book);
         if (! $path) {
-            abort(404, 'Protected book file not found.');
+            abort(404, 'Book file not found.');
         }
 
-        return response(Storage::disk('local')->get($path), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.basename($path).'"',
-            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
-            'Pragma' => 'no-cache',
+        $this->logAccess($request, $book, $order, 'file_accessed');
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $contentType = $extension === 'pdf' ? 'application/pdf' : 'application/octet-stream';
+        $filename = Str::slug($book->bk_title).'.'.$extension;
+        $stream = Storage::disk('local')->readStream($path);
+        if ($stream === false) {
+            abort(404, 'Book file not found.');
+        }
+
+        return response()->stream(function () use ($stream) {
+            fpassthru($stream);
+            fclose($stream);
+        }, 200, [
+            'Content-Type' => $contentType,
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-cache, must-revalidate',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -173,8 +127,6 @@ class DigitalBookController extends Controller
             'international_price' => 'nullable|numeric|min:0',
             'international_price_currency' => 'required|string|size:3',
             'nigerian_price_currency' => 'required|string|size:3',
-            'max_devices' => 'required|integer|min:1|max:100',
-            'max_simultaneous_sessions' => 'required|integer|min:1|max:20',
         ]);
         $validated['international_price_currency'] = strtoupper($validated['international_price_currency']);
         $validated['nigerian_price_currency'] = strtoupper($validated['nigerian_price_currency']);

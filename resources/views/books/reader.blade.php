@@ -1,30 +1,29 @@
 @extends('layouts.app')
 
-@section('title', 'Protected Reader - '.$book->bk_title)
+@section('title', 'Read '.$book->bk_title)
 
 @section('content')
-<section class="protected-reader-shell container-fluid py-3" aria-label="Protected digital book reader">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="h5 mb-0">{{ $book->bk_title }}</h1>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="{{ route('books.download', $book) }}" class="btn btn-outline-primary btn-sm">Download book</a>
-            <div class="d-flex align-items-center gap-2" role="toolbar" aria-label="Reader controls">
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="reader-zoom-out" aria-label="Zoom out">−</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="reader-zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="reader-prev" aria-label="Previous page">Previous</button>
-            <span id="reader-page-status" aria-live="polite">Loading book…</span>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="reader-next" aria-label="Next page">Next</button>
-            </div>
-        </div>
+<section class="container py-4" aria-label="Purchased book">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h1 class="h3 mb-0">{{ $book->bk_title }}</h1>
+        <a href="{{ route('books.download', $book) }}" class="btn btn-primary">Download book</a>
     </div>
-    <p class="small text-muted">Protected reading view. Screenshots and screen recording cannot be fully blocked by a website.</p>
-    <div id="protected-reader" class="protected-reader position-relative" data-pdf-url="{{ $accessUrl }}">
-        <div id="reader-error" class="alert alert-danger d-none m-3" role="alert"></div>
-        <div id="reader-page" class="protected-reader-page">
-            <canvas id="reader-canvas" aria-label="Current page of the protected book"></canvas>
+
+    @if(!$fileUrl)
+        <div class="alert alert-warning" role="alert">
+            The book file is not available yet. Please contact support.
         </div>
-        <div class="protected-reader-watermark" aria-hidden="true">{{ $watermark }}</div>
-    </div>
+    @elseif($isPdf)
+        <iframe
+            src="{{ $fileUrl }}"
+            title="{{ $book->bk_title }}"
+            class="w-100 border rounded"
+            style="height: min(80vh, 1000px); min-height: 480px;"
+        ></iframe>
+    @else
+        <div class="alert alert-info" role="status">
+            This book format is available to download and read in your preferred reader app.
+        </div>
+    @endif
 </section>
-@vite('resources/js/protected-reader.js')
 @endsection
