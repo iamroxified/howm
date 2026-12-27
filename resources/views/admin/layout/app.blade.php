@@ -43,14 +43,28 @@
    @include('admin.partials.admin_header')
    <div class="container-fluid mt-3">
     @if (session('success'))
-     <div class="alert alert-success" role="alert">
+     <div class="alert alert-success alert-dismissible fade show" role="alert" aria-live="polite">
       {{ session('success') }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
      </div>
     @endif
 
     @if (session('error'))
-     <div class="alert alert-danger" role="alert">
+     <div class="alert alert-danger alert-dismissible fade show" role="alert" aria-live="assertive">
       {{ session('error') }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+     </div>
+    @endif
+
+    @if ($errors->any())
+     <div class="alert alert-danger alert-dismissible fade show" role="alert" aria-live="assertive">
+      <strong>Please check the form and correct the following:</strong>
+      <ul class="mb-0 mt-2">
+       @foreach ($errors->all() as $error)
+        <li>{{ $error }}</li>
+       @endforeach
+      </ul>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
      </div>
     @endif
    </div>

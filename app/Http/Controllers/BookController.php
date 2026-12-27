@@ -91,7 +91,8 @@ class BookController extends Controller
 
         $book->save();
 
-        return redirect()->route('admin.books.index')->with('success', 'Book added successfully.');
+        return redirect()->route('admin.books.edit', $book)
+            ->with('success', 'Book created successfully. Review its details and regional licensing settings below.');
     }
 
     /**
@@ -184,15 +185,17 @@ class BookController extends Controller
      */
     public function update(Request $request, Book $book)
     {
-        $request->validate([
+        $validated = $request->validate([
             'bk_title' => 'required|string|max:255',
             'bk_desc' => 'nullable|string',
-            'bk_amount' => 'nullable|numeric',
+            'bk_amount' => 'nullable|numeric|min:0',
+            'bk_stat' => 'required|boolean',
             'bk_img' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
             'bk_link' => 'nullable|file|mimes:pdf,epub,mobi|max:10240', // 10MB max
         ]);
 
-        $book->fill($request->except('bk_link'));
+        unset($validated['bk_img'], $validated['bk_link']);
+        $book->fill($validated);
 
         if ($request->hasFile('bk_img')) {
             // Optional: delete old image
@@ -216,7 +219,8 @@ class BookController extends Controller
 
         $book->save();
 
-        return redirect()->route('admin.books.index')->with('success', 'Book updated successfully.');
+        return redirect()->route('admin.books.edit', $book)
+            ->with('success', 'Book details updated successfully.');
     }
 
     /**

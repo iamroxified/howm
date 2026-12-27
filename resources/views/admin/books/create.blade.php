@@ -39,11 +39,13 @@
         @csrf
         <div class="mb-3">
          <label for="bk_title" class="form-label">Book Title</label>
-         <input type="text" class="form-control" id="bk_title" name="bk_title" required>
+         <input type="text" class="form-control @error('bk_title') is-invalid @enderror" id="bk_title" name="bk_title" value="{{ old('bk_title') }}" required>
+         @error('bk_title') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="mb-3">
          <label for="bk_desc" class="form-label">Description</label>
-         <textarea class="form-control" id="bk_desc" name="bk_desc" rows="5"></textarea>
+         <textarea class="form-control @error('bk_desc') is-invalid @enderror" id="bk_desc" name="bk_desc" rows="5">{{ old('bk_desc') }}</textarea>
+         @error('bk_desc') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="card mb-3">
          <div class="card-header">Regional Prices</div>
@@ -51,37 +53,44 @@
           <div class="row">
            <div class="col-md-6 mb-3">
             <label for="bk_amount" class="form-label">Nigeria price</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="bk_amount" name="bk_amount" value="{{ old('bk_amount') }}" placeholder="0.00">
+            <input type="number" step="0.01" min="0" class="form-control @error('bk_amount') is-invalid @enderror" id="bk_amount" name="bk_amount" value="{{ old('bk_amount') }}" placeholder="0.00">
+            @error('bk_amount') <div class="invalid-feedback">{{ $message }}</div> @enderror
            </div>
            <div class="col-md-6 mb-3">
             <label for="nigerian_price_currency" class="form-label">Nigeria currency</label>
-            <input type="text" maxlength="3" class="form-control text-uppercase" id="nigerian_price_currency" name="nigerian_price_currency" value="{{ old('nigerian_price_currency', 'NGN') }}" required>
+            <input type="text" maxlength="3" class="form-control text-uppercase @error('nigerian_price_currency') is-invalid @enderror" id="nigerian_price_currency" name="nigerian_price_currency" value="{{ old('nigerian_price_currency', 'NGN') }}" required>
+            @error('nigerian_price_currency') <div class="invalid-feedback">{{ $message }}</div> @enderror
            </div>
            <div class="col-md-6 mb-3">
             <label for="international_price" class="form-label">International price</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="international_price" name="international_price" value="{{ old('international_price') }}" placeholder="0.00">
+            <input type="number" step="0.01" min="0" class="form-control @error('international_price') is-invalid @enderror" id="international_price" name="international_price" value="{{ old('international_price') }}" placeholder="0.00">
+            @error('international_price') <div class="invalid-feedback">{{ $message }}</div> @enderror
            </div>
            <div class="col-md-6 mb-3">
             <label for="international_price_currency" class="form-label">International currency</label>
-            <input type="text" maxlength="3" class="form-control text-uppercase" id="international_price_currency" name="international_price_currency" value="{{ old('international_price_currency', 'USD') }}" required>
+            <input type="text" maxlength="3" class="form-control text-uppercase @error('international_price_currency') is-invalid @enderror" id="international_price_currency" name="international_price_currency" value="{{ old('international_price_currency', 'USD') }}" required>
+            @error('international_price_currency') <div class="invalid-feedback">{{ $message }}</div> @enderror
            </div>
           </div>
          </div>
         </div>
         <div class="mb-3">
          <label for="bk_link" class="form-label">Book File</label>
-         <input type="file" class="form-control" id="bk_link" name="bk_link">
+         <input type="file" class="form-control @error('bk_link') is-invalid @enderror" id="bk_link" name="bk_link">
+         @error('bk_link') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="mb-3">
          <label for="bk_img" class="form-label">Book Image</label>
-         <input class="form-control" type="file" id="bk_img" name="bk_img">
+         <input class="form-control @error('bk_img') is-invalid @enderror" type="file" id="bk_img" name="bk_img">
+         @error('bk_img') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="mb-3">
          <label for="bk_stat" class="form-label">Status</label>
-         <select class="form-select" name="bk_stat" id="bk_stat">
-          <option value="1">Active</option>
-          <option value="0">Inactive</option>
+         <select class="form-select @error('bk_stat') is-invalid @enderror" name="bk_stat" id="bk_stat">
+          <option value="1" {{ old('bk_stat', '1') === '1' ? 'selected' : '' }}>Active</option>
+          <option value="0" {{ old('bk_stat', '1') === '0' ? 'selected' : '' }}>Inactive</option>
          </select>
+         @error('bk_stat') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <button type="submit" class="btn btn-primary">Add Book</button>
        </form>
