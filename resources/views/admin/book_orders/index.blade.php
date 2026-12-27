@@ -24,6 +24,12 @@
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                             </div>
                         @endif
+                        @if(session('book_order_action'))
+                            <div class="alert alert-{{ session('book_order_action.type') }} alert-dismissible fade show" role="alert" aria-live="polite">
+                                {{ session('book_order_action.message') }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        @endif
                         <form action="{{ route('admin.book_orders.index') }}" method="GET" class="mb-4">
                             <div class="row">
                                 <div class="col-md-4">
@@ -79,6 +85,13 @@
                                                 <a href="{{ route('admin.book_orders.requery', $bookOrder) }}" class="btn btn-sm btn-info">Requery</a>
                                             @else
                                                 <span class="text-muted">Awaiting return</span>
+                                            @endif
+                                            @if(in_array($bookOrder->status, ['pending', 'failed', 'abandoned'], true))
+                                                <form action="{{ route('admin.book_orders.destroy', $bookOrder) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this unpaid order? This cannot be undone.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                                </form>
                                             @endif
                                         </td>
                                     </tr>

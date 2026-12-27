@@ -508,6 +508,63 @@ class BookInternationalPaymentTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_delete_a_pending_book_order(): void
+    {
+        $order = $this->pendingOrder('paystack', 'book_ref_delete_pending');
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        $this->actingAs($admin)
+            ->get(route('admin.book_orders.index'))
+            ->assertOk()
+            ->assertSee(route('admin.book_orders.destroy', $order), false)
+            ->assertSee('Delete this unpaid order? This cannot be undone.');
+
+        $this->actingAs($admin)
+            ->delete(route('admin.book_orders.destroy', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('book_order_action.message', 'Book order deleted.');
+
+        $this->assertDatabaseMissing('book_orders', ['id' => $order->id]);
+    }
+
+    public function test_admin_cannot_delete_paid_or_legacy_success_book_orders(): void
+    {
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        foreach (['paid', 'success'] as $status) {
+            $order = $this->pendingOrder('paystack', 'book_ref_delete_'.$status);
+            $order->update(['status' => $status]);
+
+            $this->actingAs($admin)
+                ->get(route('admin.book_orders.index'))
+                ->assertOk()
+                ->assertDontSee(route('admin.book_orders.destroy', $order), false);
+
+            $this->delete(route('admin.book_orders.destroy', $order))
+                ->assertRedirect(route('admin.book_orders.index'))
+                ->assertSessionHas('book_order_action.message', 'Only pending, failed, or abandoned orders can be deleted. Paid purchase records are retained.');
+
+            $this->assertDatabaseHas('book_orders', [
+                'id' => $order->id,
+                'status' => $status,
+            ]);
+        }
+    }
+
     public function test_customer_without_a_paid_order_cannot_download_a_book(): void
     {
         Storage::fake('local');

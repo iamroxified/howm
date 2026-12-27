@@ -159,6 +159,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
         Route::get('/book-orders', [\App\Http\Controllers\Admin\BookOrderController::class, 'index'])->name('admin.book_orders.index');
         Route::get('/book-orders/{book_order}/requery', [\App\Http\Controllers\Admin\BookOrderController::class, 'requery'])->name('admin.book_orders.requery');
+        Route::delete('/book-orders/{book_order}', [\App\Http\Controllers\Admin\BookOrderController::class, 'destroy'])->name('admin.book_orders.destroy');
     });
 });
 

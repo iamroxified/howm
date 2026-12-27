@@ -23,6 +23,23 @@ class BookOrderController extends Controller
         return view('admin.book_orders.index', compact('bookOrders'));
     }
 
+    public function destroy(BookOrder $bookOrder): RedirectResponse
+    {
+        if (! in_array($bookOrder->status, ['pending', 'failed', 'abandoned'], true)) {
+            return redirect()->route('admin.book_orders.index')->with('book_order_action', [
+                'message' => 'Only pending, failed, or abandoned orders can be deleted. Paid purchase records are retained.',
+                'type' => 'danger',
+            ]);
+        }
+
+        $bookOrder->delete();
+
+        return redirect()->route('admin.book_orders.index')->with('book_order_action', [
+            'message' => 'Book order deleted.',
+            'type' => 'success',
+        ]);
+    }
+
     public function requery(BookOrder $bookOrder)
     {
         if ($bookOrder->payment_provider !== 'paystack' || ! $bookOrder->paystack_reference) {
