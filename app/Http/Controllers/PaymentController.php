@@ -11,6 +11,7 @@ use App\Models\BookOrder;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Mail\SendBook;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,66 +31,133 @@ class PaymentController extends Controller
         ]);
 
         $user = $request->user();
-        $book = Book::findOrFail($validated['book_id']);
-        if ($book->hasActivePurchaseFor((int) $user->getAuthIdentifier())) {
-            return redirect()->route('books.reader', $book)
+        $userId = (int) $user->getAuthIdentifier();
+
+        $result = DB::transaction(function () use ($validated, $request, $user, $userId) {
+            $book = Book::query()->lockForUpdate()->findOrFail($validated['book_id']);
+
+            if ($book->hasActivePurchaseFor($userId)) {
+                return ['state' => 'owned', 'book' => $book];
+            }
+
+            $orderNeedsReview = BookOrder::query()
+                ->where('book_id', $book->id)
+                ->where('user_id', $userId)
+                ->where('status', 'review')
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($orderNeedsReview) {
+                return ['state' => 'review', 'book' => $book];
+            }
+
+            $pendingOrders = BookOrder::query()
+                ->where('book_id', $book->id)
+                ->where('user_id', $userId)
+                ->where('status', 'pending')
+                ->latest('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($pendingOrders->count() > 1) {
+                foreach ($pendingOrders as $pendingOrder) {
+                    $pendingOrder->update(['status' => 'review', 'checkout_url' => null]);
+                }
+
+                return ['state' => 'review', 'book' => $book];
+            }
+
+            if ($pendingOrders->isNotEmpty()) {
+                return ['state' => 'order', 'book' => $book, 'order' => $pendingOrders->first()];
+            }
+
+            $provider = $request->validate([
+                'payment_provider' => 'required|string|in:paystack,stripe,paypal',
+            ])['payment_provider'];
+
+            $isNigeria = \in_array(strtolower(trim($validated['purchase_country'])), ['nigeria', 'ng'], true);
+            if (($isNigeria && $provider !== 'paystack') || (! $isNigeria && $provider === 'paystack')) {
+                return ['response' => back()->withInput()->withErrors([
+                    'payment_provider' => 'Choose a payment method available for your purchase region.',
+                ])];
+            }
+
+            $unitAmount = $isNigeria ? $book->bk_amount : $book->international_price;
+            $currency = $isNigeria
+                ? ($book->nigerian_price_currency ?: 'NGN')
+                : ($book->international_price_currency ?: 'USD');
+
+            if ($unitAmount === null || (float) $unitAmount <= 0) {
+                return ['response' => back()->withInput()->withErrors([
+                    'purchase_country' => 'Pricing is not configured for this purchase region. Please contact the bookstore.',
+                ])];
+            }
+
+            if (! $this->providerIsConfigured($provider)) {
+                Log::error('Book checkout aborted because the selected provider is not configured.', [
+                    'payment_provider' => $provider,
+                ]);
+
+                return ['response' => back()->withInput()->with('error', 'This payment method is temporarily unavailable. Please choose another method or contact support.')];
+            }
+
+            $amount = round((float) $unitAmount * (int) $validated['quantity'], 2);
+            $reference = 'book_'.Str::uuid();
+            $bookOrder = BookOrder::create([
+                'name' => trim($user->first_name.' '.$user->last_name),
+                'full_name' => trim($user->first_name.' '.$user->last_name) ?: $user->email,
+                'email' => $user->email,
+                'phone' => $validated['phone'] ?? null,
+                'book_id' => $book->id,
+                'quantity' => (int) $validated['quantity'],
+                'amount' => $amount,
+                'status' => 'pending',
+                'payment_provider' => $provider,
+                'paystack_reference' => $provider === 'paystack' ? $reference : null,
+                'provider_reference' => $provider === 'paystack' ? $reference : null,
+                'user_id' => $user->id,
+                'purchase_country' => $validated['purchase_country'],
+                'transaction_currency' => $currency,
+                'license_region' => $isNigeria ? 'nigerian' : 'international',
+                'order_reference' => $reference,
+                'location' => $validated['location'] ?? null,
+            ]);
+
+            return ['state' => 'order', 'book' => $book, 'order' => $bookOrder];
+        });
+
+        if (isset($result['response'])) {
+            return $result['response'];
+        }
+
+        if ($result['state'] === 'owned') {
+            return redirect()->route('books.reader', $result['book'])
                 ->with('info', 'You already own this book. Open it from your library.');
         }
 
-        $provider = $request->validate([
-            'payment_provider' => 'required|string|in:paystack,stripe,paypal',
-        ])['payment_provider'];
-
-        $isNigeria = \in_array(strtolower(trim($validated['purchase_country'])), ['nigeria', 'ng'], true);
-        if (($isNigeria && $provider !== 'paystack') || (! $isNigeria && $provider === 'paystack')) {
-            return back()->withInput()->withErrors([
-                'payment_provider' => 'Choose a payment method available for your purchase region.',
-            ]);
+        if ($result['state'] === 'review') {
+            return redirect()->route('books.show', $result['book'])
+                ->with('error', 'Your previous payment needs support review. No new payment was started.');
         }
 
-        $unitAmount = $isNigeria ? $book->bk_amount : $book->international_price;
-        $currency = $isNigeria
-            ? ($book->nigerian_price_currency ?: 'NGN')
-            : ($book->international_price_currency ?: 'USD');
+        $book = $result['book'];
+        $bookOrder = $result['order'];
 
-        if ($unitAmount === null || (float) $unitAmount <= 0) {
-            return back()->withInput()->withErrors([
-                'purchase_country' => 'Pricing is not configured for this purchase region. Please contact the bookstore.',
-            ]);
+        if ($bookOrder->checkout_url) {
+            return Redirect::away($bookOrder->checkout_url);
         }
 
-        if (! $this->providerIsConfigured($provider)) {
-            Log::error('Book checkout aborted because the selected provider is not configured.', [
-                'payment_provider' => $provider,
+        if (! $this->providerIsConfigured($bookOrder->payment_provider)) {
+            Log::error('Book payment could not resume because its provider is not configured.', [
+                'book_order_id' => $bookOrder->id,
+                'payment_provider' => $bookOrder->payment_provider,
             ]);
 
-            return back()->withInput()->with('error', 'This payment method is temporarily unavailable. Please choose another method or contact support.');
+            return back()->withInput()->with('error', 'Your existing order is saved, but its payment method is temporarily unavailable. Please contact support.');
         }
 
-        $amount = round((float) $unitAmount * (int) $validated['quantity'], 2);
-        $reference = 'book_'.Str::uuid();
-
-        $bookOrder = BookOrder::create([
-            'name' => trim($user->first_name.' '.$user->last_name),
-            'full_name' => trim($user->first_name.' '.$user->last_name) ?: $user->email,
-            'email' => $user->email,
-            'phone' => $validated['phone'] ?? null,
-            'book_id' => $book->id,
-            'quantity' => (int) $validated['quantity'],
-            'amount' => $amount,
-            'status' => 'pending',
-            'payment_provider' => $provider,
-            'paystack_reference' => $provider === 'paystack' ? $reference : null,
-            'provider_reference' => $provider === 'paystack' ? $reference : null,
-            'user_id' => $user->id,
-            'purchase_country' => $validated['purchase_country'],
-            'transaction_currency' => $currency,
-            'license_region' => $isNigeria ? 'nigerian' : 'international',
-            'order_reference' => $reference,
-            'location' => $validated['location'] ?? null,
-        ]);
-
-        return match ($provider) {
+        return match ($bookOrder->payment_provider) {
             'paystack' => $this->initializePaystack($bookOrder, $book),
             'stripe' => $this->initializeStripe($bookOrder, $book),
             'paypal' => $this->initializePaypal($bookOrder, $book),
@@ -145,6 +213,7 @@ class PaymentController extends Controller
                         'amount_matches' => $bookOrder && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100),
                         'currency_matches' => $bookOrder && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency),
                     ]);
+                    $bookOrder?->update(['status' => 'review', 'checkout_url' => null]);
                     return redirect()->route('books.index')->with('error', 'Payment could not be matched to your order. Please contact support.');
                 }
 
@@ -203,6 +272,9 @@ class PaymentController extends Controller
                 'book_order_id' => $bookOrder->id,
                 'session_id' => $sessionId,
             ]);
+            if ($response->successful() && ($session['payment_status'] ?? null) === 'paid') {
+                $bookOrder->update(['status' => 'review', 'checkout_url' => null]);
+            }
 
             return redirect()->route('books.index')->with('error', 'Payment could not be verified. Please contact support.');
         } catch (Throwable $exception) {
@@ -274,6 +346,11 @@ class PaymentController extends Controller
                 'book_order_id' => $bookOrder->id,
                 'paypal_order_id' => $paypalOrderId,
             ]);
+            if ($response->successful()
+                && ($result['status'] ?? null) === 'COMPLETED'
+                && ($capture['status'] ?? null) === 'COMPLETED') {
+                $bookOrder->update(['status' => 'review', 'checkout_url' => null]);
+            }
 
             return redirect()->route('books.index')->with('error', 'Payment could not be verified. Please contact support.');
         } catch (Throwable $exception) {
@@ -320,6 +397,7 @@ class PaymentController extends Controller
             $result = $response->json() ?? [];
             $authorizationUrl = data_get($result, 'data.authorization_url');
             if ($response->successful() && ($result['status'] ?? false) && is_string($authorizationUrl)) {
+                $bookOrder->update(['checkout_url' => $authorizationUrl]);
                 return Redirect::away($authorizationUrl);
             }
 
@@ -369,7 +447,10 @@ class PaymentController extends Controller
             $sessionId = $result['id'] ?? null;
 
             if ($response->successful() && is_string($checkoutUrl) && is_string($sessionId)) {
-                $bookOrder->update(['provider_reference' => $sessionId]);
+                $bookOrder->update([
+                    'provider_reference' => $sessionId,
+                    'checkout_url' => $checkoutUrl,
+                ]);
                 return Redirect::away($checkoutUrl);
             }
 
@@ -427,7 +508,10 @@ class PaymentController extends Controller
             $approvalUrl = $approvalLink['href'] ?? null;
 
             if ($response->successful() && is_string($paypalOrderId) && is_string($approvalUrl)) {
-                $bookOrder->update(['provider_reference' => $paypalOrderId]);
+                $bookOrder->update([
+                    'provider_reference' => $paypalOrderId,
+                    'checkout_url' => $approvalUrl,
+                ]);
                 return Redirect::away($approvalUrl);
             }
 
@@ -464,24 +548,59 @@ class PaymentController extends Controller
 
     private function failInitialization(BookOrder $bookOrder): RedirectResponse
     {
-        $bookOrder->update(['status' => 'failed']);
-
-        return back()->withInput()->with('error', 'We could not start your payment. Please try again later.');
+        return back()->withInput()->with('error', 'Your order is saved, but we could not start the payment. Return to checkout to resume the same order.');
     }
 
-    private function markOrderPaid(BookOrder $bookOrder): View
+    private function markOrderPaid(BookOrder $bookOrder): View|RedirectResponse
     {
-        $shouldSendEmail = $bookOrder->status !== 'paid';
-        if ($shouldSendEmail) {
-            $bookOrder->update([
-                'status' => 'paid',
-                'order_reference' => $bookOrder->order_reference
-                    ?: $bookOrder->provider_reference
-                    ?: $bookOrder->paystack_reference,
+        $paymentResult = DB::transaction(function () use ($bookOrder) {
+            Book::query()->lockForUpdate()->findOrFail($bookOrder->book_id);
+            $lockedOrder = BookOrder::query()->lockForUpdate()->findOrFail($bookOrder->id);
+
+            if ($lockedOrder->status === 'paid') {
+                return [
+                    'requires_review' => false,
+                    'order' => $lockedOrder,
+                    'should_send_email' => false,
+                ];
+            }
+
+            if ($lockedOrder->hasOtherActivePurchase()) {
+                $lockedOrder->update(['status' => 'review', 'checkout_url' => null]);
+
+                return ['requires_review' => true];
+            }
+
+            $shouldSendEmail = $lockedOrder->status !== 'paid';
+            if ($shouldSendEmail) {
+                $lockedOrder->update([
+                    'status' => 'paid',
+                    'checkout_url' => null,
+                    'order_reference' => $lockedOrder->order_reference
+                        ?: $lockedOrder->provider_reference
+                        ?: $lockedOrder->paystack_reference,
+                ]);
+                $lockedOrder->refresh();
+            }
+
+            return [
+                'requires_review' => false,
+                'order' => $lockedOrder,
+                'should_send_email' => $shouldSendEmail,
+            ];
+        });
+
+        if ($paymentResult['requires_review']) {
+            Log::warning('A payment was verified for a book the customer already owns.', [
+                'book_order_id' => $bookOrder->id,
             ]);
-            $bookOrder->refresh();
+
+            return redirect()->route('books.index')
+                ->with('error', 'Payment was confirmed, but you already have an active purchase for this book. Contact support; do not pay again.');
         }
 
+        $bookOrder = $paymentResult['order'];
+        $shouldSendEmail = $paymentResult['should_send_email'];
         $book = Book::findOrFail($bookOrder->book_id);
         $downloadLink = route('books.library');
 

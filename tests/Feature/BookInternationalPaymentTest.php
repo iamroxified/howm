@@ -53,6 +53,7 @@ class BookInternationalPaymentTest extends TestCase
             $table->string('payment_provider')->default('paystack');
             $table->string('paystack_reference')->nullable();
             $table->string('provider_reference')->nullable();
+            $table->text('checkout_url')->nullable();
             $table->string('purchase_country')->nullable();
             $table->string('transaction_currency', 3)->default('NGN');
             $table->string('license_region')->default('nigerian');
@@ -277,8 +278,155 @@ class BookInternationalPaymentTest extends TestCase
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
+            'status' => 'review',
+        ]);
+    }
+
+    public function test_verified_callback_does_not_process_a_second_paid_order_for_the_same_book(): void
+    {
+        config(['services.stripe.secret' => 'stripe-test-secret']);
+        $existingPurchase = $this->pendingOrder('stripe', 'cs_existing_purchase');
+        $existingPurchase->update(['status' => 'paid']);
+        $duplicateOrder = $this->pendingOrder('stripe', 'cs_duplicate_purchase');
+
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions/cs_duplicate_purchase' => Http::response([
+                'id' => 'cs_duplicate_purchase',
+                'payment_status' => 'paid',
+                'client_reference_id' => (string) $duplicateOrder->id,
+                'metadata' => ['book_order_id' => (string) $duplicateOrder->id],
+                'amount_total' => 1250,
+                'currency' => 'usd',
+            ]),
+        ]);
+
+        $this->get(route('payment.stripe.callback', ['session_id' => 'cs_duplicate_purchase']))
+            ->assertRedirect(route('books.index'))
+            ->assertSessionHas('error', 'Payment was confirmed, but you already have an active purchase for this book. Contact support; do not pay again.');
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $existingPurchase->id,
+            'status' => 'paid',
+        ]);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $duplicateOrder->id,
+            'status' => 'review',
+        ]);
+    }
+
+    public function test_repeated_checkout_reuses_the_existing_order_and_payment_url(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        Http::fake([
+            'https://api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://checkout.paystack.test/resume'],
+            ]),
+        ]);
+        $checkout = [
+            'book_id' => $this->book->id,
+            'quantity' => 1,
+            'purchase_country' => 'Nigeria',
+            'payment_provider' => 'paystack',
+        ];
+
+        $this->actingAs($this->customer())
+            ->post(route('pay'), $checkout)
+            ->assertRedirect('https://checkout.paystack.test/resume');
+
+        $order = BookOrder::firstOrFail();
+        $reference = $order->paystack_reference;
+
+        $this->get(route('books.checkout', $this->book))
+            ->assertOk()
+            ->assertSee('A pending order already exists for this book.')
+            ->assertSee('NGN 5,000.00')
+            ->assertSee('No second order will be created.');
+
+        $this->post(route('pay'), array_merge($checkout, ['quantity' => 4]))
+            ->assertRedirect('https://checkout.paystack.test/resume');
+
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('book_orders', 1);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'quantity' => 1,
+            'amount' => 5000,
+            'paystack_reference' => $reference,
+            'checkout_url' => 'https://checkout.paystack.test/resume',
             'status' => 'pending',
         ]);
+    }
+
+    public function test_failed_payment_initialization_keeps_the_order_for_retry(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        Http::fake([
+            'https://api.paystack.co/transaction/initialize' => Http::sequence()
+                ->push(['status' => false], 500)
+                ->push([
+                    'status' => true,
+                    'data' => ['authorization_url' => 'https://checkout.paystack.test/retry'],
+                ]),
+        ]);
+        $checkout = [
+            'book_id' => $this->book->id,
+            'quantity' => 1,
+            'purchase_country' => 'Nigeria',
+            'payment_provider' => 'paystack',
+        ];
+
+        $this->actingAs($this->customer())
+            ->from(route('books.checkout', $this->book))
+            ->post(route('pay'), $checkout)
+            ->assertRedirect(route('books.checkout', $this->book))
+            ->assertSessionHas('error');
+
+        $order = BookOrder::firstOrFail();
+        $this->assertSame('pending', $order->status);
+
+        $this->post(route('pay'), $checkout)
+            ->assertRedirect('https://checkout.paystack.test/retry');
+
+        $this->assertDatabaseCount('book_orders', 1);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+            'paystack_reference' => $order->paystack_reference,
+            'checkout_url' => 'https://checkout.paystack.test/retry',
+        ]);
+        Http::assertSentCount(2);
+    }
+
+    public function test_multiple_existing_pending_orders_are_held_for_review(): void
+    {
+        $firstOrder = $this->pendingOrder('paystack', 'book_ref_duplicate_one');
+        $secondOrder = $this->pendingOrder('paystack', 'book_ref_duplicate_two');
+        $firstOrder->update(['checkout_url' => 'https://checkout.paystack.test/old-one']);
+        $secondOrder->update(['checkout_url' => 'https://checkout.paystack.test/old-two']);
+
+        $this->actingAs($this->customer())
+            ->post(route('pay'), [
+                'book_id' => $this->book->id,
+                'quantity' => 1,
+                'purchase_country' => 'Nigeria',
+                'payment_provider' => 'paystack',
+            ])
+            ->assertRedirect(route('books.show', $this->book))
+            ->assertSessionHas('error', 'Your previous payment needs support review. No new payment was started.');
+
+        $this->assertDatabaseCount('book_orders', 2);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $firstOrder->id,
+            'status' => 'review',
+            'checkout_url' => null,
+        ]);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $secondOrder->id,
+            'status' => 'review',
+            'checkout_url' => null,
+        ]);
+        Http::assertSentCount(0);
     }
 
     public function test_nigerian_orders_continue_to_use_paystack(): void
@@ -500,11 +648,67 @@ class BookInternationalPaymentTest extends TestCase
             ->from(route('admin.book_orders.index'))
             ->get(route('admin.book_orders.requery', $order))
             ->assertRedirect(route('admin.book_orders.index'))
-            ->assertSessionHas('book_order_requery.message', 'Paystack reports success, but the following order details do not match: amount. The order remains pending; contact support before taking further payment action.');
+            ->assertSessionHas('book_order_requery.message', 'Paystack reports success, but the following order details do not match: amount. The order is on hold for manual review; no new payment should be started.');
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
-            'status' => 'pending',
+            'status' => 'review',
+        ]);
+
+        $this->actingAs($this->customer())
+            ->post(route('pay'), [
+                'book_id' => $this->book->id,
+                'quantity' => 1,
+                'purchase_country' => 'Nigeria',
+                'payment_provider' => 'paystack',
+            ])
+            ->assertRedirect(route('books.show', $this->book))
+            ->assertSessionHas('error', 'Your previous payment needs support review. No new payment was started.');
+
+        $this->assertDatabaseCount('book_orders', 1);
+        Http::assertSentCount(1);
+    }
+
+    public function test_admin_requery_does_not_mark_a_second_successful_order_paid(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        $existingPurchase = $this->pendingOrder('paystack', 'book_ref_existing_paid');
+        $existingPurchase->update(['status' => 'paid']);
+        $duplicateOrder = $this->pendingOrder('paystack', 'book_ref_duplicate_paid');
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        Http::fake([
+            'https://api.paystack.co/transaction/verify/book_ref_duplicate_paid' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => 'book_ref_duplicate_paid',
+                    'amount' => 1250,
+                    'currency' => 'USD',
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.book_orders.index'))
+            ->get(route('admin.book_orders.requery', $duplicateOrder))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('book_order_requery.message', 'Paystack confirms payment, but another active paid order already exists for this book. This order needs support review; do not pay again.');
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $existingPurchase->id,
+            'status' => 'paid',
+        ]);
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $duplicateOrder->id,
+            'status' => 'review',
         ]);
     }
 

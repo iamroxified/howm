@@ -24,6 +24,13 @@
                 <div class="card-header">{{ __('Checkout') }}</div>
 
                 <div class="card-body">
+                    @if($pendingOrder)
+                        <div class="alert alert-info" role="status">
+                            A pending order already exists for this book. Continuing will resume the same payment for
+                            {{ $pendingOrder->transaction_currency }} {{ number_format((float) $pendingOrder->amount, 2) }}.
+                            No second order will be created.
+                        </div>
+                    @endif
                     @if(request()->boolean('payment_cancelled'))
                         <div class="alert alert-info">
                             Payment was cancelled. No charge was made; you can choose another method and try again.
@@ -51,16 +58,16 @@
                             <h3>{{ $book->bk_title }}</h3>
                             <p>By HOWM</p>
                             <h4 id="checkout-unit-price"
-                                data-ngn="{{ $book->bk_amount }}"
-                                data-intl="{{ $book->international_price ?? '' }}"
-                                data-ngn-currency="{{ $book->nigerian_price_currency ?: 'NGN' }}"
-                                data-intl-currency="{{ $book->international_price_currency ?: 'USD' }}">
+                                data-ngn="{{ $pendingOrder ? $unitAmount : $book->bk_amount }}"
+                                data-intl="{{ $pendingOrder ? $unitAmount : ($book->international_price ?? '') }}"
+                                data-ngn-currency="{{ $pendingOrder ? $currency : ($book->nigerian_price_currency ?: 'NGN') }}"
+                                data-intl-currency="{{ $pendingOrder ? $currency : ($book->international_price_currency ?: 'USD') }}">
                                 Price: {{ $currency }} {{ $unitAmount === null ? 'Not configured' : number_format((float) $unitAmount, 2) }}
                             </h4>
                             <hr>
                             <div class="border rounded p-3 mb-3 bg-light">
                                 <div><strong>Order summary:</strong> {{ $book->bk_title }}</div>
-                                <div>Quantity: <span id="summary-quantity">1</span></div>
+                                <div>Quantity: <span id="summary-quantity">{{ $pendingOrder?->quantity ?? 1 }}</span></div>
                                 <div>Total: <strong id="summary-total">{{ $unitAmount === null ? 'Not available' : $currency.' '.number_format((float) $unitAmount, 2) }}</strong></div>
                                 @if(!$book->international_price)
                                     <small class="text-muted">International pricing is not configured for this title.</small>
@@ -108,25 +115,28 @@
                                 <div class="form-group row mb-3">
                                     <label for="purchase_country" class="col-md-4 col-form-label text-md-right">{{ __('Purchase Country') }}</label>
                                     <div class="col-md-6">
-                                        <input id="purchase_country" type="text" class="form-control @error('purchase_country') is-invalid @enderror" name="purchase_country" value="{{ $purchaseCountry }}" required autocomplete="country-name">
+                                        <input id="purchase_country" type="text" class="form-control @error('purchase_country') is-invalid @enderror" name="purchase_country" value="{{ $purchaseCountry }}" required autocomplete="country-name" @if($pendingOrder) readonly @endif>
                                         @error('purchase_country') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                     </div>
                                 </div>
                                 <div class="form-group row mb-3">
                                     <label for="payment_provider" class="col-md-4 col-form-label text-md-right">{{ __('Payment Method') }}</label>
                                     <div class="col-md-6">
-                                        <select id="payment_provider" class="form-control @error('payment_provider') is-invalid @enderror" name="payment_provider" required>
+                                        <select id="payment_provider" class="form-control @error('payment_provider') is-invalid @enderror" name="payment_provider" required @if($pendingOrder) disabled @endif>
                                             <option value="" disabled {{ old('payment_provider') ? '' : 'selected' }}>Choose a payment method</option>
                                             @if($paymentMethods['paystack'])
-                                                <option value="paystack" data-payment-region="nigeria" {{ old('payment_provider') === 'paystack' ? 'selected' : '' }}>Paystack</option>
+                                                <option value="paystack" data-payment-region="nigeria" {{ old('payment_provider', $pendingOrder?->payment_provider) === 'paystack' ? 'selected' : '' }}>Paystack</option>
                                             @endif
                                             @if($paymentMethods['stripe'])
-                                                <option value="stripe" data-payment-region="international" {{ old('payment_provider') === 'stripe' ? 'selected' : '' }}>Card (Stripe)</option>
+                                                <option value="stripe" data-payment-region="international" {{ old('payment_provider', $pendingOrder?->payment_provider) === 'stripe' ? 'selected' : '' }}>Card (Stripe)</option>
                                             @endif
                                             @if($paymentMethods['paypal'])
-                                                <option value="paypal" data-payment-region="international" {{ old('payment_provider') === 'paypal' ? 'selected' : '' }}>PayPal</option>
+                                                <option value="paypal" data-payment-region="international" {{ old('payment_provider', $pendingOrder?->payment_provider) === 'paypal' ? 'selected' : '' }}>PayPal</option>
                                             @endif
                                         </select>
+                                        @if($pendingOrder)
+                                            <input type="hidden" name="payment_provider" value="{{ $pendingOrder->payment_provider }}">
+                                        @endif
                                         @error('payment_provider')
                                             <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
                                         @enderror
@@ -151,7 +161,7 @@
                                 <div class="form-group row mb-3">
                                     <label for="quantity" class="col-md-4 col-form-label text-md-right">{{ __('Quantity') }}</label>
                                     <div class="col-md-6">
-                                        <input id="quantity" type="number" class="form-control @error('quantity') is-invalid @enderror" name="quantity" value="{{ old('quantity', 1) }}" required min="1">
+                                        <input id="quantity" type="number" class="form-control @error('quantity') is-invalid @enderror" name="quantity" value="{{ $pendingOrder?->quantity ?? old('quantity', 1) }}" required min="1" @if($pendingOrder) readonly @endif>
                                         @error('quantity')
                                             <span class="invalid-feedback" role="alert">
                                                 <strong>{{ $message }}</strong>
@@ -184,7 +194,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const quantityLabel = document.getElementById('summary-quantity');
     const paymentProvider = document.getElementById('payment_provider');
     const paymentButton = document.getElementById('checkout-submit');
+    const checkoutForm = paymentButton.closest('form');
     const providerUnavailable = document.getElementById('payment-provider-unavailable');
+    const hasPendingOrder = {{ $pendingOrder ? 'true' : 'false' }};
     const isNigeria = value => ['nigeria', 'ng'].includes(value.trim().toLowerCase());
 
     const updatePaymentProviders = () => {
@@ -203,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const hasProvider = availableOptions.length > 0;
-        paymentProvider.disabled = !hasProvider;
+        paymentProvider.disabled = hasPendingOrder || !hasProvider;
         paymentButton.disabled = !hasProvider;
         providerUnavailable.classList.toggle('d-none', hasProvider);
     };
@@ -225,6 +237,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     country.addEventListener('input', updateCheckout);
     quantity.addEventListener('input', updateSummary);
+    checkoutForm.addEventListener('submit', () => {
+        paymentButton.disabled = true;
+        paymentButton.textContent = 'Connecting to secure payment...';
+    });
     updateCheckout();
 });
 </script>

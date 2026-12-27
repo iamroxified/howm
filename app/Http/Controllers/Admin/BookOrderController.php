@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Book;
 use App\Models\BookOrder;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -90,8 +92,33 @@ class BookOrderController extends Controller
             $paymentMatchesOrder = $providerStatus !== 'success' || ($referenceMatches && $amountMatches && $currencyMatches);
 
             if ($response->successful() && $normalizedStatus && $paymentMatchesOrder) {
-                $bookOrder->status = $normalizedStatus;
-                $bookOrder->save();
+                $duplicatePayment = DB::transaction(function () use ($bookOrder, $normalizedStatus) {
+                    Book::query()->lockForUpdate()->findOrFail($bookOrder->book_id);
+                    $lockedOrder = BookOrder::query()->lockForUpdate()->findOrFail($bookOrder->id);
+
+                    if ($normalizedStatus === 'paid' && $lockedOrder->hasOtherActivePurchase()) {
+                        $lockedOrder->update(['status' => 'review', 'checkout_url' => null]);
+
+                        return true;
+                    }
+
+                    $lockedOrder->status = $normalizedStatus;
+                    if ($normalizedStatus !== 'pending') {
+                        $lockedOrder->checkout_url = null;
+                    }
+                    $lockedOrder->save();
+
+                    return false;
+                });
+
+                if ($duplicatePayment) {
+                    Log::warning('Paystack verified a duplicate purchase for a book the customer already owns.', [
+                        'book_order_id' => $bookOrder->id,
+                    ]);
+
+                    return $this->requeryFeedback('Paystack confirms payment, but another active paid order already exists for this book. This order needs support review; do not pay again.', 'danger');
+                }
+
                 $message = match ($normalizedStatus) {
                     'paid' => "Payment verified. The book is now available in the customer's library.",
                     'pending' => 'Paystack still reports this payment as pending. The book has not been unlocked.',
@@ -120,8 +147,10 @@ class BookOrderController extends Controller
                     $mismatchedFields[] = 'currency';
                 }
 
+                $bookOrder->update(['status' => 'review', 'checkout_url' => null]);
+
                 return $this->requeryFeedback(
-                    'Paystack reports success, but the following order details do not match: '.implode(', ', $mismatchedFields).'. The order remains pending; contact support before taking further payment action.',
+                    'Paystack reports success, but the following order details do not match: '.implode(', ', $mismatchedFields).'. The order is on hold for manual review; no new payment should be started.',
                     'danger'
                 );
             }

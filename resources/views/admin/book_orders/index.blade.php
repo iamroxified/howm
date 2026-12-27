@@ -41,6 +41,7 @@
                                             <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
                                             <option value="failed" {{ request('status') == 'failed' ? 'selected' : '' }}>Failed</option>
                                             <option value="abandoned" {{ request('status') == 'abandoned' ? 'selected' : '' }}>Abandoned</option>
+                                            <option value="review" {{ request('status') == 'review' ? 'selected' : '' }}>Needs review</option>
                                             <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>Paid</option>
                                         </select>
                                     </div>

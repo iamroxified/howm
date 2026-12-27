@@ -29,6 +29,7 @@ class BookOrder extends Model
         'license_region',
         'order_reference',
         'revoked_at',
+        'checkout_url',
     ];
 
     public function book()
@@ -44,6 +45,21 @@ class BookOrder extends Model
     public function scopePaid(Builder $query): Builder
     {
         return $query->whereIn('status', ['paid', 'success']);
+    }
+
+    public function hasOtherActivePurchase(): bool
+    {
+        if (! $this->user_id) {
+            return false;
+        }
+
+        return static::query()
+            ->where('book_id', $this->book_id)
+            ->where('user_id', $this->user_id)
+            ->where('id', '!=', $this->getKey())
+            ->paid()
+            ->whereNull('revoked_at')
+            ->exists();
     }
 
     protected function casts(): array

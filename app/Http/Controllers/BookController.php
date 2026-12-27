@@ -123,28 +123,52 @@ class BookController extends Controller
             return redirect()->route('books.reader', $book);
         }
 
-        if ((float) $book->bk_amount <= 0 && (float) $book->international_price <= 0) {
+        $userId = (int) auth()->id();
+        $orderNeedsReview = BookOrder::where('book_id', $book->id)
+            ->where('user_id', $userId)
+            ->where('status', 'review')
+            ->exists();
+        if ($orderNeedsReview) {
+            return redirect()->route('books.show', $book)
+                ->with('error', 'Your previous payment needs support review. No new payment was started.');
+        }
+
+        $pendingOrder = BookOrder::where('book_id', $book->id)
+            ->where('user_id', $userId)
+            ->where('status', 'pending')
+            ->latest('id')
+            ->first();
+
+        if (! $pendingOrder && (float) $book->bk_amount <= 0 && (float) $book->international_price <= 0) {
             return redirect()->route('books.show', $book);
         }
 
-        $purchaseCountry = old('purchase_country', request('purchase_country', 'Nigeria'));
+        $purchaseCountry = $pendingOrder?->purchase_country ?: old('purchase_country', request('purchase_country', 'Nigeria'));
         $isNigeria = in_array(strtolower(trim($purchaseCountry)), ['nigeria', 'ng'], true);
         $unitAmount = $isNigeria ? $book->bk_amount : $book->international_price;
         $currency = $isNigeria
             ? ($book->nigerian_price_currency ?: 'NGN')
             : ($book->international_price_currency ?: 'USD');
+        if ($pendingOrder) {
+            $unitAmount = (float) $pendingOrder->amount / max(1, (int) $pendingOrder->quantity);
+            $currency = $pendingOrder->transaction_currency;
+        }
         $customerName = trim(auth()->user()->first_name.' '.auth()->user()->last_name);
         $paymentMethods = [
             'paystack' => (bool) config('services.paystack.secret_key'),
             'stripe' => (bool) config('services.stripe.secret'),
             'paypal' => (bool) config('services.paypal.client_id') && (bool) config('services.paypal.client_secret'),
         ];
+        if ($pendingOrder && array_key_exists($pendingOrder->payment_provider, $paymentMethods)) {
+            $paymentMethods[$pendingOrder->payment_provider] = true;
+        }
 
         return view('books.checkout', compact(
             'book',
             'purchaseCountry',
             'unitAmount',
             'currency',
+            'pendingOrder',
             'customerName',
             'paymentMethods'
         ));
