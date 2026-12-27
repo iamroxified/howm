@@ -109,7 +109,21 @@ class BookOrderController extends Controller
                     'currency_matches' => $currencyMatches,
                 ]);
 
-                return $this->requeryFeedback('Paystack reports success, but the transaction reference, amount, or currency does not match this order. It remains pending; contact support before taking further payment action.', 'danger');
+                $mismatchedFields = [];
+                if (! $referenceMatches) {
+                    $mismatchedFields[] = 'reference';
+                }
+                if (! $amountMatches) {
+                    $mismatchedFields[] = 'amount';
+                }
+                if (! $currencyMatches) {
+                    $mismatchedFields[] = 'currency';
+                }
+
+                return $this->requeryFeedback(
+                    'Paystack reports success, but the following order details do not match: '.implode(', ', $mismatchedFields).'. The order remains pending; contact support before taking further payment action.',
+                    'danger'
+                );
             }
 
             Log::error('Paystack requery response did not contain a recognized transaction status.', [

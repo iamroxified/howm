@@ -500,7 +500,7 @@ class BookInternationalPaymentTest extends TestCase
             ->from(route('admin.book_orders.index'))
             ->get(route('admin.book_orders.requery', $order))
             ->assertRedirect(route('admin.book_orders.index'))
-            ->assertSessionHas('book_order_requery.message', 'Paystack reports success, but the transaction reference, amount, or currency does not match this order. It remains pending; contact support before taking further payment action.');
+            ->assertSessionHas('book_order_requery.message', 'Paystack reports success, but the following order details do not match: amount. The order remains pending; contact support before taking further payment action.');
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
