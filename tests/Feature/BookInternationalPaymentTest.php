@@ -433,6 +433,7 @@ class BookInternationalPaymentTest extends TestCase
     {
         config(['services.paystack.secret_key' => 'paystack-test-secret']);
         Mail::fake();
+        $this->book->update(['bk_amount' => 6000]);
         Http::fake([
             'https://api.paystack.co/transaction/initialize' => Http::response([
                 'status' => true,
@@ -459,7 +460,8 @@ class BookInternationalPaymentTest extends TestCase
                 'data' => [
                     'status' => 'success',
                     'reference' => $order->paystack_reference,
-                    'amount' => 500000,
+                    'amount' => 619290,
+                    'requested_amount' => 600000,
                     'currency' => 'NGN',
                 ],
             ]),
@@ -638,7 +640,8 @@ class BookInternationalPaymentTest extends TestCase
                 'data' => [
                     'status' => 'success',
                     'reference' => 'book_ref_wrong_amount',
-                    'amount' => 1,
+                    'amount' => 619290,
+                    'requested_amount' => 1,
                     'currency' => 'USD',
                 ],
             ]),
@@ -667,6 +670,51 @@ class BookInternationalPaymentTest extends TestCase
 
         $this->assertDatabaseCount('book_orders', 1);
         Http::assertSentCount(1);
+    }
+
+    public function test_admin_requery_uses_paystack_requested_amount_when_fees_raise_the_charged_amount(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        $order = $this->pendingOrder('paystack', 'book_ref_with_fees');
+        $order->update([
+            'amount' => 6000,
+            'status' => 'review',
+            'transaction_currency' => 'NGN',
+        ]);
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        Http::fake([
+            'https://api.paystack.co/transaction/verify/book_ref_with_fees' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => 'book_ref_with_fees',
+                    'amount' => 619290,
+                    'requested_amount' => 600000,
+                    'currency' => 'NGN',
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.book_orders.index'))
+            ->get(route('admin.book_orders.requery', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('book_order_requery.message', "Payment verified. The book is now available in the customer's library.");
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'status' => 'paid',
+            'amount' => 6000,
+            'transaction_currency' => 'NGN',
+        ]);
     }
 
     public function test_admin_requery_does_not_mark_a_second_successful_order_paid(): void

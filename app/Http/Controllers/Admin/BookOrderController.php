@@ -87,7 +87,8 @@ class BookOrderController extends Controller
                 default => null,
             };
             $referenceMatches = ($transaction['reference'] ?? null) === $bookOrder->paystack_reference;
-            $amountMatches = (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100);
+            $requestedAmount = $transaction['requested_amount'] ?? $transaction['amount'] ?? 0;
+            $amountMatches = (int) $requestedAmount === (int) round((float) $bookOrder->amount * 100);
             $currencyMatches = strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency);
             $paymentMatchesOrder = $providerStatus !== 'success' || ($referenceMatches && $amountMatches && $currencyMatches);
 

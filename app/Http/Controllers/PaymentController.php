@@ -198,9 +198,10 @@ class PaymentController extends Controller
                 $metadataOrderId = data_get($metadata, 'book_order_id');
                 $metadataMatchesOrder = $bookOrder
                     && ($metadataOrderId === null || (string) $metadataOrderId === (string) $bookOrder->id);
+                $requestedAmount = $transaction['requested_amount'] ?? $transaction['amount'] ?? 0;
                 $paymentMatchesOrder = $metadataMatchesOrder
                     && ($transaction['reference'] ?? null) === $bookOrder->paystack_reference
-                    && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100)
+                    && (int) $requestedAmount === (int) round((float) $bookOrder->amount * 100)
                     && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency);
 
                 if ($paymentMatchesOrder) {
@@ -210,7 +211,7 @@ class PaymentController extends Controller
                         'book_order_id' => $bookOrder?->id,
                         'metadata_matches_order' => (bool) $metadataMatchesOrder,
                         'reference_matches' => ($transaction['reference'] ?? null) === $bookOrder?->paystack_reference,
-                        'amount_matches' => $bookOrder && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100),
+                        'amount_matches' => $bookOrder && (int) $requestedAmount === (int) round((float) $bookOrder->amount * 100),
                         'currency_matches' => $bookOrder && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency),
                     ]);
                     $bookOrder?->update(['status' => 'review', 'checkout_url' => null]);
