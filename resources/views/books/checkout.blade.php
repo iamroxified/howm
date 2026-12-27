@@ -24,11 +24,6 @@
                 <div class="card-header">{{ __('Checkout') }}</div>
 
                 <div class="card-body">
-                    @if(session('error'))
-                        <div class="alert alert-danger">
-                            {{ session('error') }}
-                        </div>
-                    @endif
                     @if(request()->boolean('payment_cancelled'))
                         <div class="alert alert-info">
                             Payment was cancelled. No charge was made; you can choose another method and try again.

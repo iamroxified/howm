@@ -100,7 +100,7 @@ if (reader) {
     reader.addEventListener('dragstart', event => event.preventDefault());
 
     document.addEventListener('keydown', event => {
-        if ((event.ctrlKey || event.metaKey) && ['p', 's'].includes(event.key.toLowerCase())) {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
             event.preventDefault();
         }
     });

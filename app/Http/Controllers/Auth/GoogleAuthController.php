@@ -123,7 +123,7 @@ class GoogleAuthController extends Controller
     private function linkLegacyPaidOrders(User $user): void
     {
         BookOrder::whereNull('user_id')
-            ->where('status', 'paid')
+            ->paid()
             ->whereRaw('LOWER(email) = ?', [strtolower($user->email)])
             ->update(['user_id' => $user->id]);
     }

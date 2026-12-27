@@ -108,7 +108,7 @@ class PaymentController extends Controller
             return redirect()->route('home')->with('error', 'Payment verification is temporarily unavailable.');
         }
 
-        $reference = $request->query('reference');
+        $reference = $request->query('reference', $request->query('trxref'));
         if (! is_string($reference) || ! preg_match('/^[A-Za-z0-9_-]{8,100}$/', $reference)) {
             return redirect()->route('books.index')->with('error', 'Payment reference is missing or invalid.');
         }
@@ -125,10 +125,12 @@ class PaymentController extends Controller
                 $metadata = $transaction['metadata'] ?? [];
                 $bookOrder = BookOrder::where('payment_provider', 'paystack')
                     ->where('paystack_reference', $reference)
-                    ->whereKey($metadata['book_order_id'] ?? 0)
                     ->first();
 
-                $paymentMatchesOrder = $bookOrder
+                $metadataOrderId = data_get($metadata, 'book_order_id');
+                $metadataMatchesOrder = $bookOrder
+                    && ($metadataOrderId === null || (string) $metadataOrderId === (string) $bookOrder->id);
+                $paymentMatchesOrder = $metadataMatchesOrder
                     && ($transaction['reference'] ?? null) === $bookOrder->paystack_reference
                     && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100)
                     && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency);
@@ -136,7 +138,13 @@ class PaymentController extends Controller
                 if ($paymentMatchesOrder) {
                     return $this->markOrderPaid($bookOrder);
                 } else {
-                    Log::error('Paystack verification did not match a pending bookstore order.', ['reference' => $reference]);
+                    Log::error('Paystack verification did not match a pending bookstore order.', [
+                        'book_order_id' => $bookOrder?->id,
+                        'metadata_matches_order' => (bool) $metadataMatchesOrder,
+                        'reference_matches' => ($transaction['reference'] ?? null) === $bookOrder?->paystack_reference,
+                        'amount_matches' => $bookOrder && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100),
+                        'currency_matches' => $bookOrder && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency),
+                    ]);
                     return redirect()->route('books.index')->with('error', 'Payment could not be matched to your order. Please contact support.');
                 }
 
@@ -492,6 +500,8 @@ class PaymentController extends Controller
             'order' => $bookOrder,
             'book' => $book,
             'downloadLink' => $downloadLink,
+            'downloadUrl' => route('books.download', $book),
+            'readerUrl' => route('books.reader', $book),
         ]);
     }
 
@@ -503,6 +513,8 @@ class PaymentController extends Controller
             'order' => $bookOrder,
             'book' => $book,
             'downloadLink' => route('books.library'),
+            'downloadUrl' => route('books.download', $book),
+            'readerUrl' => route('books.reader', $book),
         ]);
     }
 }

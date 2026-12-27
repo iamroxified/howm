@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BookInternationalPaymentTest extends TestCase
@@ -31,6 +32,7 @@ class BookInternationalPaymentTest extends TestCase
             $table->string('nigerian_price_currency', 3)->default('NGN');
             $table->decimal('international_price', 10, 2)->nullable();
             $table->string('international_price_currency', 3)->default('USD');
+            $table->string('private_file')->nullable();
             $table->string('bk_img')->nullable();
             $table->boolean('bk_stat')->default(true);
             $table->timestamps();
@@ -63,6 +65,20 @@ class BookInternationalPaymentTest extends TestCase
             $table->id();
         });
 
+        Schema::create('book_access_logs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->unsignedBigInteger('book_id');
+            $table->unsignedBigInteger('book_order_id')->nullable();
+            $table->string('event');
+            $table->string('ip_address', 45)->nullable();
+            $table->string('country')->nullable();
+            $table->text('user_agent')->nullable();
+            $table->string('session_id')->nullable();
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+        });
+
         $this->book = Book::create([
             'bk_title' => 'International Book',
             'bk_amount' => 5000,
@@ -76,6 +92,7 @@ class BookInternationalPaymentTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('ministry');
+        Schema::dropIfExists('book_access_logs');
         Schema::dropIfExists('book_orders');
         Schema::dropIfExists('books');
 
@@ -125,7 +142,9 @@ class BookInternationalPaymentTest extends TestCase
 
         $this->get(route('payment.stripe.callback', ['session_id' => 'cs_test_session123']))
             ->assertOk()
-            ->assertSee('International Book');
+            ->assertSee('International Book')
+            ->assertSee('Download Book')
+            ->assertSee('Read Online');
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
@@ -294,20 +313,108 @@ class BookInternationalPaymentTest extends TestCase
                     'reference' => $order->paystack_reference,
                     'amount' => 500000,
                     'currency' => 'NGN',
-                    'metadata' => ['book_order_id' => $order->id],
                 ],
             ]),
         ]);
 
-        $this->get(route('payment.callback', ['reference' => $order->paystack_reference]))
+        $this->get(route('payment.callback', ['trxref' => $order->paystack_reference]))
             ->assertOk()
-            ->assertSee('International Book');
+            ->assertSee('International Book')
+            ->assertSee('Download Book')
+            ->assertSee('Read Online');
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
             'status' => 'paid',
         ]);
         Mail::assertSent(SendBook::class);
+    }
+
+    public function test_verified_legacy_success_order_can_download_the_book(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('private/books/international-book.pdf', "%PDF-1.4\nPaid book contents");
+        $this->book->update(['private_file' => 'private/books/international-book.pdf']);
+
+        $order = $this->pendingOrder('paystack', 'book_ref_download');
+        $order->update([
+            'status' => 'success',
+            'paystack_reference' => 'book_ref_download',
+        ]);
+
+        $this->actingAs($this->customer())
+            ->get(route('books.download', $this->book))
+            ->assertOk()
+            ->assertDownload('international-book.pdf');
+
+        $this->assertDatabaseHas('book_access_logs', [
+            'book_order_id' => $order->id,
+            'event' => 'file_downloaded',
+        ]);
+    }
+
+    public function test_paystack_requery_marks_verified_success_as_paid(): void
+    {
+        $order = $this->pendingOrder('paystack', 'book_ref_requery');
+        $order->update(['paystack_reference' => 'book_ref_requery']);
+
+        Http::fake([
+            'https://api.paystack.co/transaction/verify/book_ref_requery' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => 'book_ref_requery',
+                    'amount' => 1250,
+                    'currency' => 'USD',
+                ],
+            ]),
+        ]);
+
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        $this->actingAs($admin)
+            ->from(route('admin.book_orders.index'))
+            ->get(route('admin.book_orders.requery', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('success', "Payment verified. The book is now available in the customer's library.");
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'status' => 'paid',
+        ]);
+
+        Http::assertSentCount(1);
+        $this->get(route('admin.book_orders.requery', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('success', 'This payment is already verified. Requery is no longer needed.');
+        Http::assertSentCount(1);
+
+        $this->get(route('admin.book_orders.index'))
+            ->assertOk()
+            ->assertSee('Verified')
+            ->assertDontSee(route('admin.book_orders.requery', $order), false);
+    }
+
+    public function test_customer_without_a_paid_order_cannot_download_a_book(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('private/books/international-book.pdf', "%PDF-1.4\nPaid book contents");
+        $this->book->update(['private_file' => 'private/books/international-book.pdf']);
+        $this->pendingOrder('paystack', 'book_ref_pending');
+
+        $this->actingAs($this->customer())
+            ->get(route('books.download', $this->book))
+            ->assertRedirect(route('books.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseCount('book_access_logs', 0);
     }
 
     private function pendingOrder(string $provider, string $providerReference): BookOrder

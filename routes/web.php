@@ -89,6 +89,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/digital-library', [DigitalBookController::class, 'library'])->name('books.library');
     Route::get('/my-downloads', [DigitalBookController::class, 'library'])->name('customer.downloads');
     Route::get('/bookstore/{book}/reader', [DigitalBookController::class, 'reader'])->name('books.reader');
+    Route::get('/bookstore/{book}/download', [DigitalBookController::class, 'download'])->name('books.download');
     Route::get('/bookstore/{book}/protected-file/{session}', [DigitalBookController::class, 'access'])
         ->middleware('signed')
         ->name('books.access');

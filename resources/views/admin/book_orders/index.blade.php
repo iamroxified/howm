@@ -67,10 +67,12 @@
                                         <td>{{ $bookOrder->status }}</td>
                                         <td>{{ $bookOrder->created_at->format('d M, Y H:i:s') }}</td>
                                         <td>
-                                            @if(($bookOrder->payment_provider ?: 'paystack') === 'paystack')
+                                            @if(in_array($bookOrder->status, ['paid', 'success'], true))
+                                                <span class="text-success">Verified</span>
+                                            @elseif(($bookOrder->payment_provider ?: 'paystack') === 'paystack')
                                                 <a href="{{ route('admin.book_orders.requery', $bookOrder) }}" class="btn btn-sm btn-info">Requery</a>
                                             @else
-                                                <span class="text-muted">{{ $bookOrder->status === 'paid' ? 'Verified' : 'Awaiting return' }}</span>
+                                                <span class="text-muted">Awaiting return</span>
                                             @endif
                                         </td>
                                     </tr>

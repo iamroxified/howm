@@ -37,7 +37,7 @@ class BookOwnershipTest extends TestCase
         DB::table('book_orders')->insert([
             'book_id' => 4,
             'user_id' => 12,
-            'status' => 'paid',
+            'status' => 'success',
             'revoked_at' => null,
         ]);
     }
@@ -50,7 +50,7 @@ class BookOwnershipTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_customer_with_active_paid_purchase_is_sent_to_the_reader_and_cannot_pay_again(): void
+    public function test_customer_with_a_verified_success_purchase_is_sent_to_the_reader_and_cannot_pay_again(): void
     {
         $user = new User(['email' => 'reader@example.com']);
         $user->setAttribute('id', 12);

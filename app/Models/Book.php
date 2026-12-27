@@ -40,7 +40,7 @@ class Book extends Model
     {
         return $this->hasMany(BookOrder::class)
             ->where('user_id', $userId)
-            ->where('status', 'paid')
+            ->paid()
             ->whereNull('revoked_at')
             ->exists();
     }

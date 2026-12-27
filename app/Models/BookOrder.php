@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 
 class BookOrder extends Model
 {
@@ -38,6 +39,11 @@ class BookOrder extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function scopePaid(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['paid', 'success']);
     }
 
     protected function casts(): array

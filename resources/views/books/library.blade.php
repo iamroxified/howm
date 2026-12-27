@@ -8,9 +8,6 @@
         <h1 class="mb-0">My Downloads</h1>
         <a href="{{ route('books.index') }}" class="btn btn-outline-primary">Browse More Books</a>
     </div>
-    @if(session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-    @if(session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
-
     <div class="row">
         @forelse($orders as $order)
             <div class="col-md-4 mb-4">
@@ -24,7 +21,10 @@
                         <p class="mb-1"><strong>Order:</strong> {{ $order->order_reference ?: $order->paystack_reference }}</p>
                         <p class="text-muted">{{ strtoupper($order->license_region) }} licence · {{ $order->transaction_currency }} {{ number_format((float) $order->amount, 2) }}</p>
                         @if($order->book)
-                            <a href="{{ route('books.reader', $order->book) }}" class="btn btn-primary">Read book</a>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ route('books.download', $order->book) }}" class="btn btn-primary">Download book</a>
+                                <a href="{{ route('books.reader', $order->book) }}" class="btn btn-outline-primary">Read online</a>
+                            </div>
                         @endif
                     </div>
                 </div>

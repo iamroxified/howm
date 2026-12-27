@@ -17,7 +17,7 @@ class BookController extends Controller
         $books = Book::where('bk_stat', true)->latest()->get();
         $ownedBookIds = auth()->check()
             ? BookOrder::where('user_id', auth()->id())
-                ->where('status', 'paid')
+                ->paid()
                 ->whereNull('revoked_at')
                 ->pluck('book_id')
                 ->map(fn ($id) => (int) $id)

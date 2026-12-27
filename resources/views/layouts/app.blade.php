@@ -52,6 +52,18 @@
   <div class="navbar-spacer" aria-hidden="true"></div>
 
   <main>
+    @if (session('success') || session('error') || session('info'))
+      <div class="container mt-3">
+        @foreach (['success' => 'success', 'error' => 'danger', 'info' => 'info'] as $messageType => $alertType)
+          @if (session($messageType))
+            <div class="alert alert-{{ $alertType }} alert-dismissible fade show" role="alert" aria-live="{{ $messageType === 'error' ? 'assertive' : 'polite' }}">
+              {{ session($messageType) }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          @endif
+        @endforeach
+      </div>
+    @endif
     @yield('content')
   </main>
 

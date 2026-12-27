@@ -16,7 +16,7 @@ class DigitalBookController extends Controller
     {
         $orders = BookOrder::with('book')
             ->where('user_id', $request->user()->id)
-            ->where('status', 'paid')
+            ->paid()
             ->whereNull('revoked_at')
             ->latest()
             ->paginate(12);
@@ -88,6 +88,28 @@ class DigitalBookController extends Controller
         return view('books.reader', compact('book', 'order', 'session', 'watermark', 'accessUrl'));
     }
 
+    public function download(Request $request, Book $book)
+    {
+        $order = $this->entitledOrder($request, $book);
+        if (! $order) {
+            return redirect()->route('books.index')->with('error', 'You do not have an active licence to download this book.');
+        }
+
+        $path = $this->resolvePrivateFile($book);
+        if (! $path) {
+            abort(404, 'Book file not found.');
+        }
+
+        $this->logAccess($request, $book, $order, 'file_downloaded');
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $filename = Str::slug($book->bk_title).($extension ? '.'.$extension : '');
+
+        return Storage::disk('local')->download($path, $filename, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function access(Request $request, Book $book, string $session)
     {
         $readingSession = BookReadingSession::whereKey($session)
@@ -104,18 +126,8 @@ class DigitalBookController extends Controller
         $readingSession->update(['last_activity_at' => now()]);
         $this->logAccess($request, $book, $order, 'file_accessed', $session);
 
-        $path = $book->private_file;
-        if (! $path && $book->bk_link) {
-            $legacyPath = public_path('books/files/'.basename($book->bk_link));
-            if (is_file($legacyPath)) {
-                $path = 'private/books/'.basename($book->bk_link);
-                Storage::disk('local')->makeDirectory('private/books');
-                Storage::disk('local')->put($path, file_get_contents($legacyPath));
-                $book->update(['private_file' => $path]);
-            }
-        }
-
-        if (! $path || ! Storage::disk('local')->exists($path)) {
+        $path = $this->resolvePrivateFile($book);
+        if (! $path) {
             abort(404, 'Protected book file not found.');
         }
 
@@ -174,10 +186,26 @@ class DigitalBookController extends Controller
     {
         return BookOrder::where('book_id', $book->id)
             ->where('user_id', $request->user()->id)
-            ->where('status', 'paid')
+            ->paid()
             ->whereNull('revoked_at')
             ->latest()
             ->first();
+    }
+
+    private function resolvePrivateFile(Book $book): ?string
+    {
+        $path = $book->private_file;
+        if (! $path && $book->bk_link) {
+            $legacyPath = public_path('books/files/'.basename($book->bk_link));
+            if (is_file($legacyPath)) {
+                $path = 'private/books/'.basename($book->bk_link);
+                Storage::disk('local')->makeDirectory('private/books');
+                Storage::disk('local')->put($path, file_get_contents($legacyPath));
+                $book->update(['private_file' => $path]);
+            }
+        }
+
+        return $path && Storage::disk('local')->exists($path) ? $path : null;
     }
 
     private function logAccess(Request $request, Book $book, ?BookOrder $order, string $event, ?string $sessionId = null): void

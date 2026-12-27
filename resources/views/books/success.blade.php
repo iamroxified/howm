@@ -32,10 +32,14 @@
                         <p>A copy of the book has been sent to your email address: <strong>{{ $order->email }}</strong>.</p>
                     </div>
 
-                    @if($downloadLink)
-                        <p>You can also download your book here:</p>
-                        <a href="{{ $downloadLink }}" class="btn btn-primary">Open in My Digital Library</a>
-                    @endif
+                    <p>Your book is ready. Download a copy or read it online:</p>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <a href="{{ $downloadUrl }}" class="btn btn-primary">Download Book</a>
+                        <a href="{{ $readerUrl }}" class="btn btn-outline-primary">Read Online</a>
+                        @if($downloadLink)
+                            <a href="{{ $downloadLink }}" class="btn btn-outline-secondary">My Downloads</a>
+                        @endif
+                    </div>
 
                     <hr>
                     <a href="{{ route('home') }}" class="btn btn-secondary">Back to Home</a>
