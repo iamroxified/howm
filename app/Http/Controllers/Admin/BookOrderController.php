@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BookOrder;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -25,11 +26,19 @@ class BookOrderController extends Controller
     public function requery(BookOrder $bookOrder)
     {
         if ($bookOrder->payment_provider !== 'paystack' || ! $bookOrder->paystack_reference) {
-            return back()->with('error', 'This book order has no Paystack reference.');
+            return $this->requeryFeedback('This order has no Paystack reference to verify.', 'danger');
         }
 
         if (in_array($bookOrder->status, ['paid', 'success'], true)) {
-            return back()->with('success', 'This payment is already verified. Requery is no longer needed.');
+            return $this->requeryFeedback('This payment is already verified. Requery is no longer needed.', 'success');
+        }
+
+        if (! config('services.paystack.secret_key')) {
+            Log::error('Paystack requery aborted because PAYSTACK_SECRET_KEY is not configured.', [
+                'book_order_id' => $bookOrder->id,
+            ]);
+
+            return $this->requeryFeedback('Paystack verification is not configured on the server. The order remains pending; contact support and do not retry payment.', 'danger');
         }
 
         try {
@@ -38,8 +47,18 @@ class BookOrderController extends Controller
             ])->get("https://api.paystack.co/transaction/verify/{$bookOrder->paystack_reference}");
 
             $result = $response->json();
+            if (! $response->successful()) {
+                Log::error('Paystack requery request was rejected.', [
+                    'book_order_id' => $bookOrder->id,
+                    'http_status' => $response->status(),
+                ]);
 
-            $transaction = $result['data'] ?? [];
+                return $this->requeryFeedback("Paystack could not verify this order (HTTP {$response->status()}). The order remains pending; contact support and do not retry payment.", 'danger');
+            }
+
+            $transaction = is_array($result) && is_array($result['data'] ?? null)
+                ? $result['data']
+                : [];
             $providerStatus = $transaction['status'] ?? null;
             $normalizedStatus = match ($providerStatus) {
                 'success' => 'paid',
@@ -48,32 +67,55 @@ class BookOrderController extends Controller
                 'pending' => 'pending',
                 default => null,
             };
-            $paymentMatchesOrder = $providerStatus !== 'success'
-                || (
-                    ($transaction['reference'] ?? null) === $bookOrder->paystack_reference
-                    && (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100)
-                    && strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency)
-                );
+            $referenceMatches = ($transaction['reference'] ?? null) === $bookOrder->paystack_reference;
+            $amountMatches = (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100);
+            $currencyMatches = strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency);
+            $paymentMatchesOrder = $providerStatus !== 'success' || ($referenceMatches && $amountMatches && $currencyMatches);
 
             if ($response->successful() && $normalizedStatus && $paymentMatchesOrder) {
                 $bookOrder->status = $normalizedStatus;
                 $bookOrder->save();
-                return back()->with('success', $normalizedStatus === 'paid'
-                    ? "Payment verified. The book is now available in the customer's library."
-                    : 'Transaction status updated successfully.');
-            } else {
-                Log::error('Paystack requery failed or did not match the book order.', [
-                    'book_order_id' => $bookOrder->id,
-                    'status' => $providerStatus,
-                    'reference_matches' => ($transaction['reference'] ?? null) === $bookOrder->paystack_reference,
-                    'amount_matches' => (int) ($transaction['amount'] ?? 0) === (int) round((float) $bookOrder->amount * 100),
-                    'currency_matches' => strtoupper((string) ($transaction['currency'] ?? '')) === strtoupper((string) $bookOrder->transaction_currency),
-                ]);
-                return back()->with('error', 'Failed to update transaction status.');
+                $message = match ($normalizedStatus) {
+                    'paid' => "Payment verified. The book is now available in the customer's library.",
+                    'pending' => 'Paystack still reports this payment as pending. The book has not been unlocked.',
+                    default => "Paystack reports this payment as {$normalizedStatus}. The book has not been unlocked.",
+                };
+
+                return $this->requeryFeedback($message, $normalizedStatus === 'paid' ? 'success' : 'warning');
             }
+
+            if (! $paymentMatchesOrder) {
+                Log::error('Paystack reports success but the transaction does not match the local order.', [
+                    'book_order_id' => $bookOrder->id,
+                    'reference_matches' => $referenceMatches,
+                    'amount_matches' => $amountMatches,
+                    'currency_matches' => $currencyMatches,
+                ]);
+
+                return $this->requeryFeedback('Paystack reports success, but the transaction reference, amount, or currency does not match this order. It remains pending; contact support before taking further payment action.', 'danger');
+            }
+
+            Log::error('Paystack requery response did not contain a recognized transaction status.', [
+                'book_order_id' => $bookOrder->id,
+                'status' => $providerStatus,
+            ]);
+
+            return $this->requeryFeedback('Paystack returned no recognized transaction status. The order remains pending; contact support.', 'danger');
         } catch (\Exception $e) {
-            Log::error('Paystack requery error: ' . $e->getMessage());
-            return back()->with('error', 'An unexpected error occurred.');
+            Log::error('Paystack requery error.', [
+                'book_order_id' => $bookOrder->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->requeryFeedback('Could not contact Paystack to verify this order. It remains pending; contact support and do not retry payment.', 'danger');
         }
+    }
+
+    private function requeryFeedback(string $message, string $type): RedirectResponse
+    {
+        return back()->with('book_order_requery', [
+            'message' => $message,
+            'type' => $type,
+        ]);
     }
 }

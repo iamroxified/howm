@@ -386,6 +386,7 @@ class BookInternationalPaymentTest extends TestCase
 
     public function test_paystack_requery_marks_verified_success_as_paid(): void
     {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
         $order = $this->pendingOrder('paystack', 'book_ref_requery');
         $order->update(['paystack_reference' => 'book_ref_requery']);
 
@@ -414,7 +415,7 @@ class BookInternationalPaymentTest extends TestCase
             ->from(route('admin.book_orders.index'))
             ->get(route('admin.book_orders.requery', $order))
             ->assertRedirect(route('admin.book_orders.index'))
-            ->assertSessionHas('success', "Payment verified. The book is now available in the customer's library.");
+            ->assertSessionHas('book_order_requery.message', "Payment verified. The book is now available in the customer's library.");
 
         $this->assertDatabaseHas('book_orders', [
             'id' => $order->id,
@@ -422,15 +423,89 @@ class BookInternationalPaymentTest extends TestCase
         ]);
 
         Http::assertSentCount(1);
+        $this->get(route('admin.book_orders.index'))
+            ->assertOk()
+            ->assertSee("Payment verified. The book is now available in the customer's library.")
+            ->assertSee('Verified')
+            ->assertDontSee(route('admin.book_orders.requery', $order), false);
+
         $this->get(route('admin.book_orders.requery', $order))
             ->assertRedirect(route('admin.book_orders.index'))
-            ->assertSessionHas('success', 'This payment is already verified. Requery is no longer needed.');
+            ->assertSessionHas('book_order_requery.message', 'This payment is already verified. Requery is no longer needed.');
         Http::assertSentCount(1);
+    }
+
+    public function test_admin_requery_displays_paystack_api_errors_and_keeps_order_pending(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        $order = $this->pendingOrder('paystack', 'book_ref_api_error');
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        Http::fake([
+            'https://api.paystack.co/transaction/verify/book_ref_api_error' => Http::response([
+                'status' => false,
+                'message' => 'Unauthorized',
+            ], 401),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.book_orders.index'))
+            ->get(route('admin.book_orders.requery', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('book_order_requery.message', 'Paystack could not verify this order (HTTP 401). The order remains pending; contact support and do not retry payment.');
 
         $this->get(route('admin.book_orders.index'))
             ->assertOk()
-            ->assertSee('Verified')
-            ->assertDontSee(route('admin.book_orders.requery', $order), false);
+            ->assertSee('Paystack could not verify this order (HTTP 401). The order remains pending; contact support and do not retry payment.');
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_admin_requery_does_not_unlock_an_order_when_success_details_do_not_match(): void
+    {
+        config(['services.paystack.secret_key' => 'paystack-test-secret']);
+        $order = $this->pendingOrder('paystack', 'book_ref_wrong_amount');
+        $admin = new User([
+            'first_name' => 'Book',
+            'last_name' => 'Admin',
+            'email' => 'book-admin@example.com',
+            'is_admin' => true,
+        ]);
+        $admin->id = 1;
+        $admin->exists = true;
+
+        Http::fake([
+            'https://api.paystack.co/transaction/verify/book_ref_wrong_amount' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => 'book_ref_wrong_amount',
+                    'amount' => 1,
+                    'currency' => 'USD',
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.book_orders.index'))
+            ->get(route('admin.book_orders.requery', $order))
+            ->assertRedirect(route('admin.book_orders.index'))
+            ->assertSessionHas('book_order_requery.message', 'Paystack reports success, but the transaction reference, amount, or currency does not match this order. It remains pending; contact support before taking further payment action.');
+
+        $this->assertDatabaseHas('book_orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+        ]);
     }
 
     public function test_customer_without_a_paid_order_cannot_download_a_book(): void
@@ -473,6 +548,7 @@ class BookInternationalPaymentTest extends TestCase
             'amount' => 12.50,
             'status' => 'pending',
             'payment_provider' => $provider,
+            'paystack_reference' => $provider === 'paystack' ? $providerReference : null,
             'provider_reference' => $providerReference,
             'purchase_country' => 'United States',
             'transaction_currency' => 'USD',

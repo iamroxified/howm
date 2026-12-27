@@ -18,6 +18,12 @@
                         <h4 class="card-title">All Book Orders</h4>
                     </div>
                     <div class="card-body">
+                        @if(session('book_order_requery'))
+                            <div class="alert alert-{{ session('book_order_requery.type') }} alert-dismissible fade show" role="alert" aria-live="polite">
+                                {{ session('book_order_requery.message') }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        @endif
                         <form action="{{ route('admin.book_orders.index') }}" method="GET" class="mb-4">
                             <div class="row">
                                 <div class="col-md-4">
