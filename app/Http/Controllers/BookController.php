@@ -77,9 +77,11 @@ class BookController extends Controller
         $book = new Book($validated);
 
         if ($request->hasFile('bk_img')) {
-            $imageName = time().'.'.$request->bk_img->extension();
-            $request->bk_img->move(public_path('books'), $imageName);
-            $book->bk_img = $imageName;
+            $imagePath = $request->file('bk_img')->storePublicly('books', 'public');
+            if (! $imagePath) {
+                return back()->withInput()->withErrors(['bk_img' => 'The book image could not be saved. Please try again.']);
+            }
+            $book->bk_img = basename($imagePath);
         }
 
         if ($request->hasFile('bk_link')) {
@@ -221,14 +223,13 @@ class BookController extends Controller
         unset($validated['bk_img'], $validated['bk_link']);
         $book->fill($validated);
 
+        $previousStoredImage = $book->bk_img ? 'books/'.basename($book->bk_img) : null;
         if ($request->hasFile('bk_img')) {
-            // Optional: delete old image
-            if($book->bk_img && file_exists(public_path('books/' . $book->bk_img))) {
-                unlink(public_path('books/' . $book->bk_img));
+            $imagePath = $request->file('bk_img')->storePublicly('books', 'public');
+            if (! $imagePath) {
+                return back()->withInput()->withErrors(['bk_img' => 'The book image could not be saved. Please try again.']);
             }
-            $imageName = time().'.'.$request->bk_img->extension();
-            $request->bk_img->move(public_path('books'), $imageName);
-            $book->bk_img = $imageName;
+            $book->bk_img = basename($imagePath);
         }
 
         if ($request->hasFile('bk_link')) {
@@ -242,6 +243,10 @@ class BookController extends Controller
         }
 
         $book->save();
+
+        if ($request->hasFile('bk_img') && $previousStoredImage && Storage::disk('public')->exists($previousStoredImage)) {
+            Storage::disk('public')->delete($previousStoredImage);
+        }
 
         return redirect()->route('admin.books.edit', $book)
             ->with('success', 'Book details updated successfully.');

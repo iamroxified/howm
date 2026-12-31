@@ -13,7 +13,7 @@
             <div class="col-md-4 mb-4">
                 <div class="card h-100">
                     @if($order->book?->bk_img)
-                        <img src="{{ asset('books/'.$order->book->bk_img) }}" class="card-img-top" alt="{{ $order->book->bk_title }}" style="height:240px; object-fit:contain; background:#f7f7f7;">
+                        <img src="{{ $order->book->imageUrl() }}" class="card-img-top" alt="{{ $order->book->bk_title }}" style="height:240px; object-fit:contain; background:#f7f7f7;">
                     @endif
                     <div class="card-body">
                         <h5>{{ $order->book?->bk_title }}</h5>

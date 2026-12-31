@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Book extends Model
 {
@@ -34,6 +35,22 @@ class Book extends Model
     public function getFilePathAttribute()
     {
         return $this->bk_link;
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (! $this->bk_img) {
+            return null;
+        }
+
+        $imageName = basename($this->bk_img);
+        $storedPath = 'books/'.$imageName;
+
+        if (Storage::disk('public')->exists($storedPath)) {
+            return Storage::disk('public')->url($storedPath);
+        }
+
+        return asset('books/'.$imageName);
     }
 
     public function hasActivePurchaseFor(int $userId): bool

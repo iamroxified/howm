@@ -33,7 +33,7 @@
        <div class="row g-4">
         <div class="col-md-4">
          <div class="overflow-hidden mb-5">
-          <img src="{{ asset('books/' . $book->bk_img) }}" class="img-fluid w-100" alt="{{ $book->bk_title }}">
+          <img src="{{ $book->imageUrl() }}" class="img-fluid w-100" alt="{{ $book->bk_title }}">
          </div>
         </div>
         <div class="col-md-8">

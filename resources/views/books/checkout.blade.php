@@ -51,7 +51,7 @@
                     <div class="row">
                         <div class="col-md-4">
                             @if($book->bk_img)
-                                <img src="{{ asset('books/' . $book->bk_img) }}" alt="{{ $book->bk_title }}" class="img-fluid">
+                                <img src="{{ $book->imageUrl() }}" alt="{{ $book->bk_title }}" class="img-fluid">
                             @endif
                         </div>
                         <div class="col-md-8">

@@ -46,7 +46,7 @@
                                     <input class="form-control @error('bk_img') is-invalid @enderror" type="file" id="bk_img" name="bk_img">
                                     @error('bk_img') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                     @if($book->bk_img)
-                                        <img src="{{ asset('books/' . $book->bk_img) }}" alt="{{ $book->bk_title }}" class="img-thumbnail mt-2" width="150">
+                                        <img src="{{ $book->imageUrl() }}" alt="{{ $book->bk_title }}" class="img-thumbnail mt-2" width="150">
                                     @endif
                                 </div>
                                  <div class="mb-3">

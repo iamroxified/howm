@@ -23,7 +23,7 @@
             <div class="row g-5">
                 <div class="col-lg-6">
                     <div class="mb-4">
-                        <img src="{{ asset('books/' . $book->bk_img) }}" class="img-fluid w-100" alt="{{ $book->bk_title }}">
+                        <img src="{{ $book->imageUrl() }}" class="img-fluid w-100" alt="{{ $book->bk_title }}">
                     </div>
                 </div>
                 <div class="col-lg-6">
