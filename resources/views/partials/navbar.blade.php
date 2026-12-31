@@ -29,8 +29,8 @@
  <div class="container">
   <nav class="navbar navbar-light navbar-expand-lg py-3">
    <a href="{{ '/' }}" class="navbar-brand">
-    <h1 class="mb-0"><img src="{{ asset('assets/img/images.png') }}" class="navbar-brand-logo"><span
-      class="text-primary">HOWM</span> </h1>
+    <div class="navbar-brand-heading h1 mb-0"><img src="{{ asset('assets/img/images.png') }}" class="navbar-brand-logo"><span
+     class="text-primary">HOWM</span></div>
    </a>
    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false"
     aria-label="Toggle navigation">
@@ -40,8 +40,8 @@
     <div class="navbar-nav ms-lg-auto mx-xl-auto">
      <a href="{{ '/' }}" class="nav-item nav-link active">Home</a>
      <div class="nav-item dropdown">
-        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">About</a>
-        <div class="dropdown-menu m-0 rounded-0">
+        <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" aria-expanded="false" aria-controls="aboutMenu">About</button>
+        <div class="dropdown-menu m-0 rounded-0" id="aboutMenu">
          <a href="{{ '/about' }}" class="dropdown-item">HOWM</a>
          <a href="{{ '/leadership' }}" class="dropdown-item">Leadership</a>
          <a href="#" class="dropdown-item">Our Vission</a>
@@ -51,8 +51,8 @@
        </div>
      {{-- <a href="{{ '/programme' }}" class="nav-item nav-link">Programmes</a> --}}
      <div class="nav-item dropdown">
-        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Events</a>
-        <div class="dropdown-menu m-0 rounded-0">
+        <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" aria-expanded="false" aria-controls="eventsMenu">Events</button>
+        <div class="dropdown-menu m-0 rounded-0" id="eventsMenu">
          <a href="{{ '/programme' }}" class="dropdown-item">Programmes</a>
          <a href="{{ '/events' }}" class="dropdown-item">Events</a>
 
@@ -60,16 +60,16 @@
        </div>
      {{-- <a href="{{ '/event' }}" class="nav-item nav-link">Events</a> --}}
      <div class="nav-item dropdown">
-      <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Media</a>
-      <div class="dropdown-menu m-0 rounded-0">
+      <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" aria-expanded="false" aria-controls="mediaMenu">Media</button>
+      <div class="dropdown-menu m-0 rounded-0" id="mediaMenu">
        <a href="{{ '/sermon' }}" class="dropdown-item">Sermons</a>
        <a href="{{ '/gallery' }}" class="dropdown-item">Gallery</a>
 
       </div>
      </div>
      <div class="nav-item dropdown">
-      <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Resources</a>
-      <div class="dropdown-menu m-0 rounded-0">
+      <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" aria-expanded="false" aria-controls="resourcesMenu">Resources</button>
+      <div class="dropdown-menu m-0 rounded-0" id="resourcesMenu">
        <a href="{{ route('resources.dcg') }}" class="dropdown-item">DCG</a>
        <a href="#" class="dropdown-item">Hour of Destiny</a>
        <a href="#" class="dropdown-item">Testimonies</a>
@@ -77,8 +77,8 @@
       </div>
      </div>
      <div class="nav-item dropdown">
-      <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Ministry</a>
-      <div class="dropdown-menu m-0 rounded-0">
+      <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" aria-expanded="false" aria-controls="ministryMenu">Ministry</button>
+      <div class="dropdown-menu m-0 rounded-0" id="ministryMenu">
         @foreach($ministries as $ministry)
        <a href="{{ route('ministry.show', $ministry['id']) }}" class="dropdown-item">{{ $ministry['min_name'] }}</a>
 
@@ -88,11 +88,11 @@
      <a href="{{ '/contact' }}" class="nav-item nav-link">Contact</a>
      @auth
       <div class="nav-item dropdown">
-       <a href="#" class="nav-link dropdown-toggle d-flex align-items-center" id="customerAccountMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Customer account menu">
+       <button type="button" class="nav-link dropdown-toggle nav-menu-toggle d-flex align-items-center" id="customerAccountMenu" aria-controls="customerMenu" aria-expanded="false" aria-label="Customer account menu">
         <i class="fas fa-user-circle fa-lg me-2" aria-hidden="true"></i>
         <span>{{ trim(auth()->user()->first_name.' '.auth()->user()->last_name) ?: auth()->user()->email }}</span>
-       </a>
-       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" aria-labelledby="customerAccountMenu">
+       </button>
+       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" id="customerMenu" aria-labelledby="customerAccountMenu">
         <div class="px-3 py-2 border-bottom">
          <div class="fw-bold">{{ trim(auth()->user()->first_name.' '.auth()->user()->last_name) ?: 'Customer' }}</div>
          <small class="text-muted">{{ auth()->user()->email }}</small>
@@ -108,8 +108,8 @@
       </div>
      @else
       <div class="nav-item dropdown">
-       <a href="#" class="nav-link dropdown-toggle" id="guestAccountMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">Account</a>
-       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" aria-labelledby="guestAccountMenu">
+       <button type="button" class="nav-link dropdown-toggle nav-menu-toggle" id="guestAccountMenu" aria-controls="guestMenu" aria-expanded="false">Account</button>
+       <div class="dropdown-menu dropdown-menu-end m-0 rounded-0" id="guestMenu" aria-labelledby="guestAccountMenu">
         <a href="{{ route('login') }}" class="dropdown-item">Login</a>
         <a href="{{ route('register') }}" class="dropdown-item">Register</a>
        </div>

@@ -17,7 +17,11 @@
                             <a href="{{ route('auth.google') }}" class="btn btn-outline-dark w-100 mb-3">
                                 <i class="fab fa-google me-2"></i>{{ __('Continue with Google') }}
                             </a>
-                            <div class="text-center text-muted mb-3">{{ __('or use email') }}</div>
+                            <p class="text-center mb-3">
+                                {{ __('New here?') }}
+                                <a href="{{ route('register') }}">{{ __('Create an account with email') }}</a>
+                            </p>
+                            <div class="text-center text-muted mb-3">{{ __('or log in with email') }}</div>
 
                             <form method="POST" action="{{ route('login') }}">
                                 @csrf

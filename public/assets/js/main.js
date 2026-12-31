@@ -11,59 +11,55 @@
     };
     spinner(0);
 
-    document.querySelectorAll('.navbar .dropdown-toggle[data-bs-toggle="dropdown"]').forEach(function (toggle) {
-        toggle.addEventListener('click', function (event) {
-            if (window.matchMedia('(min-width: 992px)').matches) {
-                return;
-            }
+    document.querySelectorAll('.navbar .nav-menu-toggle').forEach(function (toggle) {
+        toggle.addEventListener('click', function () {
+            var dropdown = toggle.closest('.nav-item.dropdown');
+            var wasOpen = dropdown.classList.contains('is-open');
+            var navbar = toggle.closest('.navbar');
 
-            event.preventDefault();
-            event.stopPropagation();
-
-            document.querySelectorAll('.navbar .dropdown-toggle[data-bs-toggle="dropdown"]').forEach(function (otherToggle) {
-                if (otherToggle === toggle) {
-                    return;
-                }
-
-                var otherMenu = otherToggle.parentElement.querySelector('.dropdown-menu');
-                if (otherMenu && otherMenu.classList.contains('show')) {
-                    var otherDropdown = bootstrap.Dropdown.getInstance(otherToggle) || new bootstrap.Dropdown(otherToggle);
-                    otherDropdown.hide();
+            navbar.querySelectorAll('.nav-item.dropdown.is-open').forEach(function (openDropdown) {
+                openDropdown.classList.remove('is-open');
+                var openToggle = openDropdown.querySelector('.nav-menu-toggle');
+                if (openToggle) {
+                    openToggle.setAttribute('aria-expanded', 'false');
                 }
             });
 
-            var dropdown = bootstrap.Dropdown.getInstance(toggle) || new bootstrap.Dropdown(toggle);
-            dropdown.toggle();
+            if (!wasOpen) {
+                dropdown.classList.add('is-open');
+                toggle.setAttribute('aria-expanded', 'true');
+            }
         });
     });
 
-    var navbarCollapse = document.getElementById('navbarCollapse');
-    var navbarToggler = document.querySelector('.navbar-toggler[aria-controls="navbarCollapse"]');
-    if (navbarCollapse && navbarToggler) {
-        var collapse = bootstrap.Collapse.getInstance(navbarCollapse) || new bootstrap.Collapse(navbarCollapse, { toggle: false });
+    document.addEventListener('click', function (event) {
+        if (event.target.closest('.navbar .nav-item.dropdown')) {
+            return;
+        }
 
-        navbarToggler.addEventListener('click', function (event) {
-            event.preventDefault();
-            collapse.toggle();
+        document.querySelectorAll('.navbar .nav-item.dropdown.is-open').forEach(function (dropdown) {
+            dropdown.classList.remove('is-open');
+            var toggle = dropdown.querySelector('.nav-menu-toggle');
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'false');
+            }
         });
+    });
 
-        navbarCollapse.addEventListener('shown.bs.collapse', function () {
-            navbarToggler.setAttribute('aria-expanded', 'true');
-        });
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
 
-        navbarCollapse.addEventListener('hidden.bs.collapse', function () {
-            navbarToggler.setAttribute('aria-expanded', 'false');
+        document.querySelectorAll('.navbar .nav-item.dropdown.is-open').forEach(function (dropdown) {
+            dropdown.classList.remove('is-open');
+            var toggle = dropdown.querySelector('.nav-menu-toggle');
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.focus();
+            }
         });
-
-        navbarCollapse.addEventListener('hide.bs.collapse', function () {
-            navbarCollapse.querySelectorAll('.dropdown-toggle[data-bs-toggle="dropdown"]').forEach(function (toggle) {
-                var dropdown = bootstrap.Dropdown.getInstance(toggle);
-                if (dropdown) {
-                    dropdown.hide();
-                }
-            });
-        });
-    }
+    });
 
     
     // Initiate the wowjs
