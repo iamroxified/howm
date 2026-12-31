@@ -177,36 +177,6 @@ class BookController extends Controller
     }
 
     /**
-     * Handle the submission of the checkout form and initiate payment.
-     */
-    public function initiatePayment(Request $request, Book $book)
-    {
-        $request->validate([
-            'full_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
-            'phone' => 'nullable|string|max:20',
-            'location' => 'nullable|string|max:255',
-        ]);
-
-        // Create the book order
-        $order = BookOrder::create([
-            'book_id' => $book->id,
-            'user_id' => auth()->id(),
-            'full_name' => $request->full_name,
-            'email' => $request->email,
-            'phone' => $request->phone,
-            'location' => $request->location,
-            'amount' => $book->bk_amount,
-            'status' => 'pending',
-            'paystack_reference' => 'temp_ref_' . time(), // Temporary reference
-        ]);
-
-        // In the next step, we will redirect to Paystack.
-        // For now, let's just return a success message.
-        return back()->with('success', 'Your order has been placed. You will be redirected to payment.');
-    }
-
-    /**
      * Update the specified resource in storage.
      */
     public function update(Request $request, Book $book)

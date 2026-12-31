@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Mail\SendBook;
+use App\Support\PaystackConfiguration;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -171,8 +172,8 @@ class PaymentController extends Controller
      */
     public function handleGatewayCallback(Request $request): Response|View
     {
-        if (! config('services.paystack.secret_key')) {
-            Log::error('Paystack callback aborted: PAYSTACK_SECRET_KEY is not configured.');
+        if (! PaystackConfiguration::isConfigured()) {
+            Log::error('Paystack callback aborted: a live PAYSTACK_SECRET_KEY is not configured for production.');
             return redirect()->route('home')->with('error', 'Payment verification is temporarily unavailable.');
         }
 
@@ -367,7 +368,7 @@ class PaymentController extends Controller
     private function providerIsConfigured(string $provider): bool
     {
         return match ($provider) {
-            'paystack' => (bool) config('services.paystack.secret_key'),
+            'paystack' => PaystackConfiguration::isConfigured(),
             'stripe' => (bool) config('services.stripe.secret'),
             'paypal' => (bool) config('services.paypal.client_id') && (bool) config('services.paypal.client_secret'),
             default => false,

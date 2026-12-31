@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Giving;
+use App\Support\PaystackConfiguration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redirect;
@@ -18,6 +19,10 @@ class GivingController extends Controller
 
     public function redirectToGateway(Request $request)
     {
+        if (! PaystackConfiguration::isConfigured()) {
+            return back()->with('error', 'Live Paystack payments are temporarily unavailable. Please contact support.');
+        }
+
         $request->validate([
             'name' => 'required|string',
             'email' => 'required|email',
@@ -69,6 +74,10 @@ class GivingController extends Controller
 
     public function handleGatewayCallback(Request $request)
     {
+        if (! PaystackConfiguration::isConfigured()) {
+            return redirect()->route('home')->with('error', 'Payment verification is temporarily unavailable.');
+        }
+
         $reference = $request->query('reference');
         $giving = Giving::where('paystack_reference', $reference)->first();
 
