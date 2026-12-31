@@ -541,5 +541,35 @@
  </div>
  <!-- Testiminial End -->
 
+ @if($featuredBook)
+ <div class="modal fade" id="latestBookModal" tabindex="-1" aria-labelledby="latestBookModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+   <div class="modal-content border-0 shadow-lg">
+    <div class="modal-header border-0 pb-0">
+     <span class="badge bg-primary text-dark">New book available</span>
+     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body pt-2 p-4 p-lg-5">
+     <div class="row align-items-center g-4">
+      @if($featuredBook->bk_img)
+      <div class="col-md-5 text-center">
+       <img src="{{ $featuredBook->imageUrl() }}" class="img-fluid rounded shadow-sm" alt="{{ $featuredBook->bk_title }}" style="max-height: 360px; object-fit: contain;">
+      </div>
+      @endif
+      <div class="{{ $featuredBook->bk_img ? 'col-md-7' : 'col-12' }}">
+       <p class="text-primary text-uppercase fw-bold mb-2">Latest from our bookstore</p>
+       <h2 class="h2 mb-3" id="latestBookModalTitle">{{ $featuredBook->bk_title }}</h2>
+       @if($featuredBook->bk_desc)
+       <p class="text-muted mb-4">{{ \Illuminate\Support\Str::limit(strip_tags($featuredBook->bk_desc), 220) }}</p>
+       @endif
+       <a href="{{ route('books.show', $featuredBook) }}" class="btn btn-primary py-2 px-4">View book &amp; purchase</a>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+ @endif
+
 
 @endsection

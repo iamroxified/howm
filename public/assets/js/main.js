@@ -11,6 +11,11 @@
     };
     spinner(0);
 
+    var latestBookModal = document.getElementById('latestBookModal');
+    if (latestBookModal && typeof bootstrap !== 'undefined') {
+        new bootstrap.Modal(latestBookModal).show();
+    }
+
     document.querySelectorAll('.navbar .nav-menu-toggle').forEach(function (toggle) {
         toggle.addEventListener('click', function () {
             var dropdown = toggle.closest('.nav-item.dropdown');
